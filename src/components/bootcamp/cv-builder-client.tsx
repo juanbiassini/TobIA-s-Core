@@ -1,0 +1,310 @@
+"use client";
+
+import * as React from "react";
+import { Download, Loader2, Plus, Save, Sparkles, Trash2, Upload } from "lucide-react";
+import { toast } from "sonner";
+import type { CvData } from "@/db/schema";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+export function CvBuilderClient({ initialCv, username }: { initialCv: CvData; username: string | null }) {
+  const [cv, setCv] = React.useState<CvData>(initialCv);
+  const [skillsInput, setSkillsInput] = React.useState(initialCv.skills.join(", "));
+  const [certsInput, setCertsInput] = React.useState(initialCv.certifications.join("\n"));
+  const [suggestions, setSuggestions] = React.useState<string[]>([]);
+  const [uploading, setUploading] = React.useState(false);
+  const [optimizing, setOptimizing] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+
+  const handleImportFile = async (file: File) => {
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/cv/import", { method: "POST", body: formData });
+      const data = (await res.json()) as { cv?: CvData; detectedSkills?: string[]; error?: string };
+      if (!res.ok || !data.cv) throw new Error(data.error || "Error importando CV");
+      setCv(data.cv);
+      setSkillsInput(data.cv.skills.join(", "));
+      toast.success(`CV leído correctamente (${data.detectedSkills?.length ?? 0} skills detectadas).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No pudimos leer tu archivo.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleOptimize = async () => {
+    setOptimizing(true);
+    try {
+      const res = await fetch("/api/ai/cv-optimize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rawText: cv.rawImportedText }),
+      });
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as { cv: CvData; suggestions: string[] };
+      setCv(data.cv);
+      setSkillsInput(data.cv.skills.join(", "));
+      setSuggestions(data.suggestions);
+      toast.success("CV optimizado para filtros ATS y reclutadores IT.");
+    } catch {
+      toast.error("No pudimos optimizar el CV.");
+    } finally {
+      setOptimizing(false);
+    }
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    const merged: CvData = {
+      ...cv,
+      skills: skillsInput
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      certifications: certsInput
+        .split("\n")
+        .map((c) => c.trim())
+        .filter(Boolean),
+    };
+    try {
+      const res = await fetch("/api/settings/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cvData: merged }),
+      });
+      if (!res.ok) throw new Error();
+      setCv(merged);
+      toast.success("CV guardado. Listo para exportar en 1 carilla PDF.");
+    } catch {
+      toast.error("Error guardando cambios.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addExperience = () => {
+    setCv((prev) => ({
+      ...prev,
+      experience: [
+        ...prev.experience,
+        {
+          id: `exp-${Date.now()}`,
+          role: "",
+          company: "",
+          period: "2024 – Presente",
+          bullets: [""],
+        },
+      ],
+    }));
+  };
+
+  const pdfHref = username ? `/api/cv/pdf?username=${encodeURIComponent(username)}` : "/api/cv/pdf";
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-medium hover:border-primary/50">
+            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5 text-primary" />}
+            Subir CV actual (PDF / DOCX)
+            <input
+              type="file"
+              accept=".pdf,.docx,.txt"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleImportFile(f);
+              }}
+            />
+          </label>
+          <Button type="button" size="sm" onClick={handleOptimize} disabled={optimizing}>
+            {optimizing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Sparkles className="mr-1.5 h-3.5 w-3.5" />}
+            Optimizar con IA (ATS + Proyectos)
+          </Button>
+        </div>
+
+        <div className="flex gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={handleSave} disabled={saving}>
+            {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
+            Guardar
+          </Button>
+          <Button size="sm" asChild>
+            <a href={pdfHref} target="_blank" rel="noopener noreferrer">
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              Exportar PDF (1 carilla)
+            </a>
+          </Button>
+        </div>
+      </div>
+
+      {suggestions.length > 0 ? (
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-4 text-xs">
+          <p className="font-semibold text-emerald-400">Sugerencias de impacto para reclutadores IT:</p>
+          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-foreground/90">
+            {suggestions.map((s, idx) => (
+              <li key={idx}>{s}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="space-y-5 rounded-2xl border border-border bg-card p-6 lg:col-span-7">
+          <h2 className="text-base font-bold">Datos del CV ATS</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label>Nombre completo</Label>
+              <Input value={cv.fullName} onChange={(e) => setCv({ ...cv, fullName: e.target.value })} className="mt-1" />
+            </div>
+            <div>
+              <Label>Titular profesional</Label>
+              <Input value={cv.headline} onChange={(e) => setCv({ ...cv, headline: e.target.value })} className="mt-1" />
+            </div>
+            <div>
+              <Label>Correo</Label>
+              <Input value={cv.email} onChange={(e) => setCv({ ...cv, email: e.target.value })} className="mt-1" />
+            </div>
+            <div>
+              <Label>Ubicación</Label>
+              <Input value={cv.location} onChange={(e) => setCv({ ...cv, location: e.target.value })} className="mt-1" />
+            </div>
+          </div>
+
+          <div>
+            <Label>Resumen profesional (orientado a resultados)</Label>
+            <Textarea value={cv.summary} onChange={(e) => setCv({ ...cv, summary: e.target.value })} rows={4} className="mt-1" />
+          </div>
+
+          <div>
+            <Label>Skills técnicas (separadas por coma)</Label>
+            <Textarea value={skillsInput} onChange={(e) => setSkillsInput(e.target.value)} rows={2} className="mt-1" />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label>Experiencia laboral (máx. 3 en 1 carilla)</Label>
+              <Button type="button" size="sm" variant="outline" onClick={addExperience}>
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Agregar
+              </Button>
+            </div>
+            {cv.experience.map((exp, idx) => (
+              <div key={exp.id} className="space-y-2 rounded-xl border border-border bg-background/50 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <Input
+                    value={exp.role}
+                    placeholder="Rol (Ej: Full-Stack Developer)"
+                    onChange={(e) => {
+                      const next = [...cv.experience];
+                      next[idx] = { ...exp, role: e.target.value };
+                      setCv({ ...cv, experience: next });
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                    onClick={() => setCv({ ...cv, experience: cv.experience.filter((x) => x.id !== exp.id) })}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Input
+                    value={exp.company}
+                    placeholder="Empresa"
+                    onChange={(e) => {
+                      const next = [...cv.experience];
+                      next[idx] = { ...exp, company: e.target.value };
+                      setCv({ ...cv, experience: next });
+                    }}
+                  />
+                  <Input
+                    value={exp.period}
+                    placeholder="2024 – Presente"
+                    onChange={(e) => {
+                      const next = [...cv.experience];
+                      next[idx] = { ...exp, period: e.target.value };
+                      setCv({ ...cv, experience: next });
+                    }}
+                  />
+                </div>
+                <Textarea
+                  value={exp.bullets.join("\n")}
+                  placeholder="Un logro medible por línea..."
+                  rows={3}
+                  onChange={(e) => {
+                    const next = [...cv.experience];
+                    next[idx] = { ...exp, bullets: e.target.value.split("\n") };
+                    setCv({ ...cv, experience: next });
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <Label>Certificaciones (una por línea)</Label>
+            <Textarea value={certsInput} onChange={(e) => setCertsInput(e.target.value)} rows={3} className="mt-1" />
+          </div>
+        </div>
+
+        {/* Live ATS single-page preview */}
+        <div className="lg:col-span-5">
+          <div className="sticky top-20 rounded-2xl border border-border bg-white p-6 text-slate-900 shadow-xl">
+            <div className="border-b-2 border-blue-600 pb-2.5">
+              <h3 className="text-xl font-bold text-slate-950">{cv.fullName}</h3>
+              <p className="text-xs font-semibold text-blue-600">{cv.headline}</p>
+              <p className="mt-1 text-[10px] text-slate-600">
+                {cv.location} · {cv.email}
+              </p>
+            </div>
+            {cv.summary ? (
+              <div className="mt-3">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5">
+                  Perfil Profesional
+                </p>
+                <p className="mt-1 text-[10px] leading-relaxed text-slate-700">{cv.summary}</p>
+              </div>
+            ) : null}
+            <div className="mt-3">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5">
+                Stack Técnico
+              </p>
+              <p className="mt-1 text-[10px] text-slate-700">{skillsInput}</p>
+            </div>
+            {cv.experience.length > 0 ? (
+              <div className="mt-3 space-y-2">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5">
+                  Experiencia
+                </p>
+                {cv.experience.slice(0, 3).map((e) => (
+                  <div key={e.id}>
+                    <div className="flex justify-between text-[10px] font-bold">
+                      <span>{e.role || "Rol"}</span>
+                      <span className="font-normal text-slate-500">{e.period}</span>
+                    </div>
+                    <p className="text-[9.5px] text-blue-600">{e.company}</p>
+                    <ul className="list-disc pl-4 text-[9.5px] text-slate-700">
+                      {e.bullets.filter(Boolean).slice(0, 3).map((b, i) => (
+                        <li key={i}>{b}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <p className="mt-4 text-center text-[9px] text-slate-400">
+              Vista previa en formato ATS de exactamente 1 carilla A4
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

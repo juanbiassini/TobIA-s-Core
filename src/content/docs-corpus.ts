@@ -1,0 +1,268 @@
+import type { SeedDocChunk } from "@/content/types";
+
+export const DOCS_CORPUS: SeedDocChunk[] = [
+  {
+    id: "doc-ts-strict",
+    slug: "typescript-strict-patterns",
+    technology: "TypeScript",
+    versionLabel: "v5.8+",
+    title: "Configuración estricta, noUncheckedIndexedAccess y Uniones Discriminadas",
+    sourceUrl: "https://www.typescriptlang.org/tsconfig/",
+    tags: ["typescript", "strict", "type-safety", "domain-modeling"],
+    content:
+      "Activá `strict: true`, `noUncheckedIndexedAccess: true` y `exactOptionalPropertyTypes: true` para eliminar errores silenciosos al indexar arrays o diccionarios (`T | undefined`). Modelá estados de negocio y errores esperados mediante uniones discriminadas (`type Result<T, E> = { ok: true; data: T } | { ok: false; error: E }`) y validá objetos de configuración usando el operador `satisfies` para preservar inferencia literal sin perder chequeo estructural. Evitá `any` y aserciones `as`; en fronteras de entrada (HTTP, env vars, respuestas LLM) validá siempre en runtime con Zod.",
+  },
+  {
+    id: "doc-git-conventional",
+    slug: "git-conventional-commits-workflow",
+    technology: "Git & Conventional Commits",
+    versionLabel: "v1.0.0",
+    title: "Commits atómicos, Conventional Commits y flujo de PRs limpio",
+    sourceUrl: "https://www.conventionalcommits.org/en/v1.0.0/",
+    tags: ["git", "conventional-commits", "code-review", "workflow"],
+    content:
+      "Estructurá cada cambio en ramas cortas (`feat/slug`, `fix/slug`) con commits atómicos siguiendo `<type>(<scope>): <description>` (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`). Agregá `!` o el pie `BREAKING CHANGE:` cuando modifiques contratos públicos o esquemas de API. Preferí `git pull --rebase` sobre ramas personales para mantener historial lineal legible, ejecutá siempre `typecheck` y tests antes de abrir PR, y redactá descripciones orientadas al porqué y a los riesgos de migración.",
+  },
+  {
+    id: "doc-tailwind-v4",
+    slug: "tailwind-css-v4-css-first",
+    technology: "Tailwind CSS",
+    versionLabel: "v4.1",
+    title: "Tailwind CSS v4: Arquitectura CSS-first, @theme y Container Queries",
+    sourceUrl: "https://tailwindcss.com/docs/theme",
+    tags: ["tailwind", "css", "design-tokens", "responsive"],
+    content:
+      "En Tailwind v4 la configuración vive en CSS usando `@import \"tailwindcss\";` y bloques `@theme { --color-brand: ...; --font-sans: ...; }` sin requerir `tailwind.config.js`. Los tokens en `@theme` generan utilidades y variables CSS nativas simultáneamente. Usá `@utility` para utilidades custom componibles, container queries nativas con `@container` (`@md:grid-cols-2`), y recordá los cambios de v4: `shadow-xs` reemplaza a `shadow-sm`, `ring` por defecto mide `1px` y para accesibilidad usá `outline-hidden` acompañado de `focus-visible:ring-2`.",
+  },
+  {
+    id: "doc-react-19",
+    slug: "react-19-actions-optimistic-activity",
+    technology: "React",
+    versionLabel: "v19.2",
+    title: "React 19: useActionState, useOptimistic, useEffectEvent y <Activity>",
+    sourceUrl: "https://react.dev/reference/react/useActionState",
+    tags: ["react", "react-19", "forms", "state-management"],
+    content:
+      "React 19 simplifica mutaciones y formularios con `useActionState(action, initialState)` exponiendo `[state, formAction, isPending]` sin estado booleano manual. Combiná `useOptimistic` para feedback instantáneo con reversión automática si la acción falla. Usá `use(promise)` dentro de Suspense para consumir promesas o contextos condicionales, `useEffectEvent` (19.2) para extraer lógica no reactiva dentro de efectos sin romper `exhaustive-deps`, y `<Activity mode=\"hidden\">` para preservar estado de pestañas ocultas pausando sus efectos.",
+  },
+  {
+    id: "doc-nextjs-16",
+    slug: "nextjs-16-app-router-cache-proxy",
+    technology: "Next.js",
+    versionLabel: "v16.1",
+    title: "Next.js 16: Cache Components (use cache), APIs asíncronas y proxy.ts",
+    sourceUrl: "https://nextjs.org/docs/app/getting-started/caching-and-revalidating",
+    tags: ["nextjs", "app-router", "rsc", "caching", "proxy"],
+    content:
+      "Next.js 16 adopta cacheo explícito (opt-in): habilitá `cacheComponents: true` en `next.config.ts` y usá `\"use cache\"` junto a `cacheLife(\"hours\")` y `cacheTag(\"tag\")`, invalidando en mutaciones con `updateTag(\"tag\")` o `revalidateTag(\"tag\", \"max\")`. Todas las APIs dinámicas (`await cookies()`, `await headers()`, `await params`, `await searchParams`) son estrictamente asíncronas. Además, `src/proxy.ts` (`export function proxy(req: NextRequest)`) reemplaza a `middleware.ts` en runtime Node.js para redirecciones y headers livianos, manteniendo la autorización real dentro de Server Components y Route Handlers.",
+  },
+  {
+    id: "doc-vitest",
+    slug: "vitest-testing-best-practices",
+    technology: "Vitest",
+    versionLabel: "v3 / v4",
+    title: "Vitest: Pruebas unitarias deterministas, Fake Timers y Cobertura",
+    sourceUrl: "https://vitest.dev/guide/",
+    tags: ["vitest", "testing", "unit-tests", "tdd"],
+    content:
+      "Configurá Vitest con `environment: \"node\"` para lógica de dominio/backend y `jsdom` o Browser Mode solo donde exista DOM real. Evitá tests acoplados al tiempo o aleatoriedad usando `vi.useFakeTimers()`, `vi.setSystemTime(...)` e inyección de dependencias. Limpiá mocks entre tests con `restoreMocks: true` en `vitest.config.ts` y definí umbrales mínimos de cobertura en lógica financiera, validadores y permisos. Priorizá testear invariantes y contratos observables sobre detalles internos de implementación.",
+  },
+  {
+    id: "doc-playwright",
+    slug: "playwright-e2e-resilient-locators",
+    technology: "Playwright",
+    versionLabel: "v1.50+",
+    title: "Playwright E2E: Locators accesibles, Web-First Assertions y Network Mocking",
+    sourceUrl: "https://playwright.dev/docs/best-practices",
+    tags: ["playwright", "e2e", "testing", "accessibility"],
+    content:
+      "Escribí pruebas E2E resilientes usando locators centrados en el usuario (`page.getByRole(\"button\", { name: \"Confirmar\" })`, `getByLabel`) en lugar de selectores CSS frágiles. Aprovechá las aserciones web-first con reintento automático (`await expect(locator).toBeVisible()`) y prohibí `page.waitForTimeout()`. Para probar casos de borde como errores HTTP 409 o caídas de APIs externas de forma determinista en CI, interceptá rutas con `page.route()` y habilitá `trace: \"on-first-retry\"` para depurar fallos con timeline y DOM snapshot.",
+  },
+  {
+    id: "doc-nestjs",
+    slug: "nestjs-modular-monolith-architecture",
+    technology: "NestJS",
+    versionLabel: "v11",
+    title: "NestJS: Monolito modular, Guards, Pipes y FastifyAdapter",
+    sourceUrl: "https://docs.nestjs.com/modules",
+    tags: ["nestjs", "backend", "modular-monolith", "rbac"],
+    content:
+      "Organizá aplicaciones NestJS como monolitos modulares por contexto de negocio (`scheduling`, `billing`, `iam`), exponiendo únicamente servicios públicos vía `exports` y evitando dependencias circulares (`forwardRef`). Ejecutá NestJS sobre `FastifyAdapter` para menor overhead de memoria y mayor throughput. Implementá validación global de entrada con Pipes (Zod/DTOs estrictos), autenticación y RBAC con `@UseGuards()` + metadatos custom (`@Roles()`), y mapeo uniforme de errores de dominio a códigos HTTP mediante `ExceptionFilter`.",
+  },
+  {
+    id: "doc-fastify",
+    slug: "fastify-v5-schema-validation-plugins",
+    technology: "Fastify",
+    versionLabel: "v5",
+    title: "Fastify v5: Plugins encapsulados, Schema-First y Serialización rápida",
+    sourceUrl: "https://fastify.dev/docs/latest/Guides/Getting-Started/",
+    tags: ["fastify", "nodejs", "api", "performance"],
+    content:
+      "Fastify v5 maximiza rendimiento compilando esquemas JSON Schema (o integrando `fastify-type-provider-zod`) tanto para validar `body`/`querystring`/`params` como para serializar respuestas (`fast-json-stringify`) filtrando automáticamente propiedades no declaradas (previniendo fugas accidentales de PII). Aprovechá su modelo de encapsulación de plugins: registrá hooks de autenticación o rate limit en contextos específicos y usá `fastify-plugin` solo cuando un decorador deba compartirse globalmente.",
+  },
+  {
+    id: "doc-postgres-idx-tx",
+    slug: "postgresql-indexing-transactions-locking",
+    technology: "PostgreSQL",
+    versionLabel: "v17 / v18",
+    title: "PostgreSQL: Índices compuestos, EXPLAIN ANALYZE y Transacciones seguras",
+    sourceUrl: "https://www.postgresql.org/docs/current/indexes-multicolumn.html",
+    tags: ["postgresql", "sql", "indexing", "transactions", "concurrency"],
+    content:
+      "En índices B-Tree compuestos `(tenant_id, status, created_at DESC)`, ubicá primero columnas filtradas por igualdad (`=`) y al final columnas de rango u orden (`>`, `ORDER BY`). Validá siempre consultas críticas con `EXPLAIN (ANALYZE, BUFFERS)` buscando `Seq Scan` inesperados o sorts en disco. Para evitar condiciones de carrera en saldos o reservas, usá actualizaciones atómicas con `WHERE balance >= amount`, `SELECT ... FOR UPDATE` dentro de transacciones cortas, o constraints `EXCLUDE USING gist` para prevenir rangos temporales superpuestos.",
+  },
+  {
+    id: "doc-drizzle-orm",
+    slug: "drizzle-orm-transactions-migrations",
+    technology: "Drizzle ORM",
+    versionLabel: "v0.40+ / v1.0",
+    title: "Drizzle ORM: Consultas tipadas, Transacciones, Upserts y Migraciones",
+    sourceUrl: "https://orm.drizzle.team/docs/transactions",
+    tags: ["drizzle", "orm", "postgresql", "typescript", "migrations"],
+    content:
+      "Definí el esquema como fuente única de verdad en TypeScript (`pgTable`) e inferí tipos con `$inferSelect` y `$inferInsert`. Ejecutá operaciones multi-paso dentro de `await db.transaction(async (tx) => { ... })`, usando `tx.insert(...).onConflictDoUpdate(...).returning()` para upserts atómicos sin race conditions. Evitá `sql.raw` con entradas de usuario; usá siempre el query builder o template tag parametrizado `sql\`...\``. En producción versioná migraciones SQL con `drizzle-kit generate` y `migrate` en lugar de `push` destructivo.",
+  },
+  {
+    id: "doc-better-auth-owasp",
+    slug: "better-auth-owasp-multi-tenant-security",
+    technology: "Better Auth & OWASP",
+    versionLabel: "v1.2+ / OWASP 2025",
+    title: "Better Auth y OWASP: Sesiones seguras, Multi-Tenancy y Prevención de IDOR",
+    sourceUrl: "https://www.better-auth.com/docs/concepts/session-management",
+    tags: ["better-auth", "security", "owasp", "idor", "rbac"],
+    content:
+      "Validá siempre la sesión en el servidor con `await auth.api.getSession({ headers: await headers() })` usando cookies `HttpOnly`, `Secure` y `SameSite=Lax`. La principal vulnerabilidad en aplicaciones SaaS es BOLA/IDOR (OWASP API1): nunca consultes un recurso solo por `id`; incluí en el `WHERE` o `INNER JOIN` la membresía verificada del usuario en `organizationId` y verificá su rol (`owner`, `admin`, `member`). Protegé endpoints públicos y de IA con rate limiting y cabeceras CSP/HSTS.",
+  },
+  {
+    id: "doc-python-async-pydantic",
+    slug: "python-async-pydantic-v2-fastapi",
+    technology: "Python & Pydantic",
+    versionLabel: "Python 3.12 / Pydantic v2",
+    title: "Python Asyncio, TaskGroup y Validación estricta con Pydantic v2",
+    sourceUrl: "https://docs.pydantic.dev/latest/",
+    tags: ["python", "asyncio", "pydantic", "fastapi", "ai-backend"],
+    content:
+      "En servicios Python 3.12 de ingesta o microservicios de IA, nunca bloquees el event loop con `requests` síncrono ni llamadas CPU intensivas sin `asyncio.to_thread` o workers dedicados. Usá `httpx.AsyncClient` reutilizable y `async with asyncio.TaskGroup() as tg:` para paralelizar embeddings o extracciones con cancelación estructurada ante fallos. Modelá contratos de entrada/salida con `BaseModel` de Pydantic v2 (`ConfigDict(strict=True, extra='forbid')`), validadores `Annotated` y `model_validate_json()` ejecutado en Rust.",
+  },
+  {
+    id: "doc-gemini-api",
+    slug: "gemini-api-genai-sdk-structured",
+    technology: "Gemini API",
+    versionLabel: "google-genai / 2026",
+    title: "SDK @google/genai: Modelos Gemini 2.5, Salida Estructurada y Embeddings",
+    sourceUrl: "https://ai.google.dev/gemini-api/docs/structured-output",
+    tags: ["gemini", "llm", "structured-output", "embeddings"],
+    content:
+      "Integrá Gemini mediante el SDK oficial `@google/genai` (TypeScript) o `google-genai` (Python), evitando el paquete legado `@google/generative-ai`. Seleccioná `gemini-2.5-flash` para baja latencia y alto volumen (streaming, clasificación, tool calling) y `gemini-2.5-pro` para razonamiento complejo y auditorías. Pasá `responseMimeType: \"application/json\"` junto con `responseSchema` para garantizar JSON válido, configurá `thinkingBudget` acorde al SLA de latencia y generá embeddings normalizados consistentes entre ingesta y consulta.",
+  },
+  {
+    id: "doc-vercel-ai-sdk-v7",
+    slug: "vercel-ai-sdk-v7-streamtext-output",
+    technology: "Vercel AI SDK",
+    versionLabel: "v7",
+    title: "Vercel AI SDK v7: streamText, Output.object, Tool Calling y useChat",
+    sourceUrl: "https://ai-sdk.dev/docs/introduction",
+    tags: ["ai-sdk", "streaming", "tool-calling", "structured-output"],
+    content:
+      "En AI SDK v7 las salidas estructuradas se unifican en `generateText` y `streamText` usando `output: Output.object({ schema: zodSchema })`, permitiendo combinar herramientas (`tools`) y respuesta tipada en un único flujo. Definí límites de iteración agéntica con `stopWhen: stepCountIs(5)` y retorná streaming al frontend mediante `result.toUIMessageStreamResponse()`. En React, `useChat` trabaja con `DefaultChatTransport` y renderiza `message.parts` distinguiendo texto, razonamiento y llamadas a herramientas tipadas.",
+  },
+  {
+    id: "doc-pgvector-hnsw",
+    slug: "pgvector-08-hnsw-hybrid-rrf",
+    technology: "pgvector",
+    versionLabel: "v0.8+",
+    title: "pgvector HNSW, Iterative Scans y Búsqueda Híbrida con RRF",
+    sourceUrl: "https://github.com/pgvector/pgvector",
+    tags: ["pgvector", "rag", "hnsw", "hybrid-search", "postgresql"],
+    content:
+      "Preferí índices `HNSW` (`CREATE INDEX ON chunk USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64)`) sobre IVFFlat cuando necesites alto recall sin reentrenar clusters al crecer la tabla. En entornos multi-tenant filtrados por `WHERE organization_id = $1`, habilitá `SET LOCAL hnsw.iterative_scan = relaxed_order;` (pgvector 0.8+) para evitar resultados vacíos por post-filtering. Combiná similitud vectorial con Full-Text Search (`tsvector` + índice GIN) fusionando rankings mediante Reciprocal Rank Fusion (`1 / (60 + rank)`).",
+  },
+  {
+    id: "doc-langgraph",
+    slug: "langgraph-stateful-agents-checkpoints",
+    technology: "LangGraph",
+    versionLabel: "v0.3+ / v1.0",
+    title: "LangGraph: Grafos de estado tipados, Checkpoints y Human-in-the-Loop",
+    sourceUrl: "https://langchain-ai.github.io/langgraph/",
+    tags: ["langgraph", "agents", "workflows", "hitl"],
+    content:
+      "Usá LangGraph cuando un flujo de IA requiera ciclos controlados (plan → ejecutar → verificar → corregir), ramificación determinista o pausas para aprobación humana, en lugar de cadenas lineales rígidas. Definí un estado tipado (`StateGraph` con reducers explícitos), separá nodos puros de aristas condicionales y conectá un checkpointer persistente en PostgreSQL (`PostgresSaver`) por `thread_id` para reanudar ejecuciones largas o inspeccionar `interrupt()` antes de acciones irreversibles como enviar emails o modificar registros.",
+  },
+  {
+    id: "doc-docker-multistage",
+    slug: "docker-multistage-production-nodejs",
+    technology: "Docker",
+    versionLabel: "2026 Best Practices",
+    title: "Docker Multi-Stage: Imágenes mínimas, Cache de capas y Usuario no-root",
+    sourceUrl: "https://docs.docker.com/build/building/multi-stage/",
+    tags: ["docker", "containers", "security", "devops"],
+    content:
+      "Estructurá el `Dockerfile` en 3 etapas (`deps`, `builder`, `runner`) e incluí `.dockerignore` excluyendo `node_modules`, `.git`, `.next` y `.env`. Copiá primero `package.json` y lockfile para aprovechar la caché de dependencias. En Next.js activá `output: \"standalone\"` en `next.config.ts` para copiar solo el servidor mínimo al stage final. Ejecutá siempre bajo un usuario no privilegiado (`USER nextjs`), inyectá secretos únicamente en runtime (nunca con `ENV`/`ARG` en build) y definí `HEALTHCHECK`.",
+  },
+  {
+    id: "doc-github-actions",
+    slug: "github-actions-ci-cd-pipelines",
+    technology: "GitHub Actions",
+    versionLabel: "v4 Actions",
+    title: "GitHub Actions: Pipelines rápidos, Concurrencia y Seguridad en CI/CD",
+    sourceUrl: "https://docs.github.com/en/actions/writing-workflows",
+    tags: ["github-actions", "ci-cd", "automation", "security"],
+    content:
+      "Configurá `concurrency: { group: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: true }` en PRs para ahorrar minutos de CI ante pushes rápidos. Usá `actions/setup-node@v4` con `cache: 'pnpm'` (o `'npm'`) y ejecutá en paralelo `typecheck`, `lint`, `vitest` (con servicio PostgreSQL si hay tests de integración) y `playwright`. Restringí `permissions: { contents: read }` por principio de mínimo privilegio y exigí checks verdes como Branch Protection Rule antes de mergear a `main`.",
+  },
+  {
+    id: "doc-cloudflare-r2",
+    slug: "cloudflare-r2-presigned-uploads",
+    technology: "Cloudflare R2",
+    versionLabel: "S3 Compatible API",
+    title: "Cloudflare R2: Presigned URLs, Zero Egress y Validación de Uploads",
+    sourceUrl: "https://developers.cloudflare.com/r2/api/s3/presigned-urls/",
+    tags: ["cloudflare-r2", "storage", "s3", "presigned-urls"],
+    content:
+      "Evitá proxear archivos binarios pesados por tus Route Handlers o contenedores Node.js: generá en el backend una URL prefirmada (`PutObjectCommand` + `getSignedUrl` de `@aws-sdk/s3-request-presigner`) apuntando al endpoint de Cloudflare R2 (`https://<ACCOUNT_ID>.r2.cloudflarestorage.com`) con expiración corta (60-180 s). Calculá siempre la `Key` en el servidor (`tenants/${tenantId}/${uuid}`), restringí `ContentType` y tamaño máximo permitidos, y configurá CORS explícito en el bucket únicamente para tus orígenes autorizados.",
+  },
+  {
+    id: "doc-vercel-hobby",
+    slug: "vercel-deployment-environments-limits",
+    technology: "Vercel",
+    versionLabel: "2026 Platform",
+    title: "Vercel: Preview Deployments, Variables de Entorno y Límites Hobby/Pro",
+    sourceUrl: "https://vercel.com/docs/functions/limitations",
+    tags: ["vercel", "deployment", "nextjs", "serverless"],
+    content:
+      "Aprovechá Preview Deployments automáticos por cada Pull Request separando estrictamente variables de entorno entre `Production`, `Preview` y `Development` (nunca apuntes Preview a la base de datos de producción sin rama aislada). Considerá las restricciones de timeout y tamaño de bundle en Hobby Tier: descargá archivos hacia R2/S3 mediante Presigned URLs, usá streaming (`streamText`) para evitar timeouts de primera respuesta en LLMs y habilitá cacheo explícito para reducir ejecuciones redundantes de funciones.",
+  },
+  {
+    id: "doc-tanstack-query",
+    slug: "tanstack-query-v5-optimistic-updates",
+    technology: "TanStack Query",
+    versionLabel: "v5",
+    title: "TanStack Query v5: queryOptions, Mutaciones Optimistas y Sincronización",
+    sourceUrl: "https://tanstack.com/query/latest/docs/framework/react/guides/optimistic-updates",
+    tags: ["tanstack-query", "react", "client-state", "caching"],
+    content:
+      "Reservá TanStack Query para estado asíncrono vivo en cliente (polling de disponibilidad, filtros interactivos, listas mutables), complementando Server Components. Encapsulá claves y funciones en `queryOptions({ queryKey, queryFn, staleTime })` para reutilizar tipos entre `prefetchQuery` y `useQuery`. En mutaciones optimistas (`onMutate`), cancelá queries en curso con `queryClient.cancelQueries`, guardá un snapshot previo para hacer rollback exacto en `onError` y revalidá en `onSettled`.",
+  },
+  {
+    id: "doc-zod-validation",
+    slug: "zod-schema-validation-boundaries",
+    technology: "Zod",
+    versionLabel: "v3 / v4",
+    title: "Zod: Validación en Fronteras, Env Vars y Contratos para LLMs",
+    sourceUrl: "https://zod.dev/",
+    tags: ["zod", "validation", "typescript", "security"],
+    content:
+      "Tratamiento estricto de fronteras no confiables: todo `request.json()`, `FormData`, parámetro de URL, variable de entorno (`process.env`) y salida de herramienta/LLM debe pasar por un esquema Zod (`safeParse`) antes de tocar lógica de dominio o base de datos. Usá `.strict()` o rechazo de campos desconocidos en payloads de actualización para evitar Mass Assignment, `.describe(...)` en propiedades de esquemas enviados a modelos de IA para mejorar la precisión del structured output, y `z.infer<typeof Schema>` para derivar tipos sin duplicación.",
+  },
+  {
+    id: "doc-observability-health",
+    slug: "structured-logging-opentelemetry-healthchecks",
+    technology: "Observabilidad & Pino",
+    versionLabel: "OTel / 2026",
+    title: "Logging estructurado JSON, Correlation IDs y Healthchecks reales",
+    sourceUrl: "https://opentelemetry.io/docs/languages/js/",
+    tags: ["observability", "logging", "opentelemetry", "production"],
+    content:
+      "Reemplazá `console.log` no estructurado por logs JSON (`pino`) incluyendo `requestId`, `route`, `tenantId`, `durationMs` y nivel de severidad, configurando `redact` para enmascarar `authorization`, cookies y tokens. En endpoints de IA registrá métricas específicas: TTFT (Time to First Token), duración total, modelo usado, tokens y tasa de fallo de herramientas. Implementá `/api/health` ejecutando una comprobación real liviana (`SELECT 1` con timeout acotado) devolviendo HTTP 503 si una dependencia crítica está caída.",
+  },
+];
