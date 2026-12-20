@@ -68,8 +68,10 @@ export async function GET(req: Request) {
     certifications: ["TobIA's Core: Full-Stack & Applied AI Engineering Program (2027)"],
   };
 
+  const publicOrigin =
+    env.NEXT_PUBLIC_APP_URL !== "http://localhost:3000" ? env.NEXT_PUBLIC_APP_URL : new URL(req.url).origin;
   const portfolioUrl = targetUserRecord.username
-    ? `${env.NEXT_PUBLIC_APP_URL}/p/${targetUserRecord.username}`
+    ? `${publicOrigin.replace(/\/$/, "")}/p/${targetUserRecord.username}`
     : undefined;
 
   const pdfBuffer = await renderToBuffer(

@@ -71,8 +71,12 @@ test.describe("TobIA's Core — End-to-End Critical Flows", () => {
     await alisBtn.click();
     await page.getByPlaceholder("Preguntale a Alis...").first().fill("¿Cómo está el clima actualmente en Montevideo?");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: /Guardar nota/i }).first()).toBeVisible({ timeout: 20_000 });
-    await page.getByRole("button", { name: /Guardar nota/i }).first().click();
+    const saveNoteBtn = page.getByRole("button", { name: /Guardar nota/i }).first();
+    await expect(saveNoteBtn).toBeVisible({ timeout: 20_000 });
+    await Promise.all([
+      page.waitForResponse((res) => res.url().includes("/api/notes") && res.request().method() === "POST" && res.ok()),
+      saveNoteBtn.click(),
+    ]);
 
     // Notes Second Brain — verify saved note appears
     await page.goto("/notes", { waitUntil: "networkidle" });
