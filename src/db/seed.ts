@@ -1,6 +1,8 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+
+dotenv.config({ path: [".env.local", ".env"] });
 import * as schema from "./schema";
 import { PHASES_1_2, SKILL_NODES_1_2, LESSONS_1_2, ASSESSMENTS_1_2 } from "../content/phases-1-2";
 import { PHASES_3_5, SKILL_NODES_3_5, LESSONS_3_5, ASSESSMENTS_3_5 } from "../content/phases-3-5";

@@ -19,11 +19,29 @@ import { isDisposableEmail } from "@/lib/security/disposable-emails";
  * - Database-backed rate limiting (5 sign-in attempts / 15 min)
  * - Generic error messages to avoid user enumeration
  */
+const vercelProdOrigin = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : undefined;
+const vercelDeployOrigin = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined;
+
 export const auth = betterAuth({
   appName: "TobIA's Core",
-  baseURL: env.BETTER_AUTH_URL ?? env.NEXT_PUBLIC_APP_URL,
+  baseURL:
+    env.BETTER_AUTH_URL ??
+    (env.NEXT_PUBLIC_APP_URL !== "http://localhost:3000" ? env.NEXT_PUBLIC_APP_URL : vercelProdOrigin) ??
+    vercelDeployOrigin ??
+    env.NEXT_PUBLIC_APP_URL,
   trustedOrigins: Array.from(
-    new Set([env.NEXT_PUBLIC_APP_URL, "http://localhost:3000", "http://127.0.0.1:3000"]),
+    new Set(
+      [
+        env.NEXT_PUBLIC_APP_URL,
+        env.BETTER_AUTH_URL,
+        vercelProdOrigin,
+        vercelDeployOrigin,
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+      ].filter((origin): origin is string => Boolean(origin)),
+    ),
   ),
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "pg", schema, usePlural: false }),

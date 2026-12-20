@@ -23,7 +23,7 @@ export async function uploadFile(input: {
   filename: string;
   contentType: string;
   folder: "avatars" | "evidences" | "cvs";
-}): Promise<{ url: string; key: string; storage: "s3" | "local" }> {
+}): Promise<{ url: string; key: string; storage: "s3" | "local" | "inline" }> {
   const safeName = sanitizeFilename(input.filename);
   const key = `${input.folder}/${safeName}`;
 
@@ -48,9 +48,26 @@ export async function uploadFile(input: {
     return { url: `${baseUrl}/${key}`, key, storage: "s3" };
   }
 
+  // On read-only serverless filesystems (e.g. Vercel without S3 configured), fall back to a data URL
+  if (process.env.VERCEL === "1") {
+    return {
+      url: `data:${input.contentType};base64,${input.buffer.toString("base64")}`,
+      key,
+      storage: "inline",
+    };
+  }
+
   // Local filesystem fallback (served via /uploads/<folder>/<file>)
-  const targetDir = path.join(process.cwd(), "public", "uploads", input.folder);
-  await mkdir(targetDir, { recursive: true });
-  await writeFile(path.join(targetDir, safeName), input.buffer);
-  return { url: `/uploads/${key}`, key, storage: "local" };
+  try {
+    const targetDir = path.join(process.cwd(), "public", "uploads", input.folder);
+    await mkdir(targetDir, { recursive: true });
+    await writeFile(path.join(targetDir, safeName), input.buffer);
+    return { url: `/uploads/${key}`, key, storage: "local" };
+  } catch {
+    return {
+      url: `data:${input.contentType};base64,${input.buffer.toString("base64")}`,
+      key,
+      storage: "inline",
+    };
+  }
 }
