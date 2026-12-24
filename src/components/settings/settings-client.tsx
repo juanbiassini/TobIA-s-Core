@@ -208,11 +208,23 @@ export function SettingsClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ provider: byokProvider, apiKey: byokValue.trim() }),
       });
-      if (!res.ok) throw new Error();
-      const data = (await res.json()) as { key: { id: string; provider: string; keyHint: string; isActive: boolean } };
-      setKeys((prev) => [...prev.filter((k) => k.provider !== data.key.provider), data.key]);
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        verifiedModel?: string | null;
+        key?: { id: string; provider: string; keyHint: string; isActive: boolean };
+      };
+      if (!res.ok || !data.key) {
+        toast.error(data.error || "Error validando o guardando la clave BYOK.");
+        return;
+      }
+      const savedKey = data.key;
+      setKeys((prev) => [...prev.filter((k) => k.provider !== savedKey.provider), savedKey]);
       setByokValue("");
-      toast.success(`Clave de ${byokProvider} cifrada con AES-256-GCM y guardada.`);
+      toast.success(
+        data.verifiedModel
+          ? `Clave ${byokProvider} verificada en vivo (${data.verifiedModel}) y cifrada con AES-256-GCM.`
+          : `Clave de ${byokProvider} cifrada con AES-256-GCM y guardada.`,
+      );
     } catch {
       toast.error("Error guardando la clave BYOK.");
     } finally {
@@ -467,8 +479,9 @@ export function SettingsClient({
         <div>
           <h3 className="text-base font-bold">Bring Your Own Key (BYOK · Cifrado AES-256-GCM)</h3>
           <p className="text-xs text-muted-foreground">
-            Opcional: agregá tu propia API key de Gemini, OpenAI o Anthropic. Se cifra en servidor con AES-256-GCM y nunca
-            se expone en texto plano.
+            Opcional: agregá tu propia API key de Google Gemini (nuevo formato de autorización <code>AQ.Ab8...</code> de
+            Google AI Studio), OpenAI o Anthropic. Se valida en vivo, se cifra en servidor con AES-256-GCM y nunca se
+            expone en texto plano.
           </p>
         </div>
 
@@ -486,7 +499,11 @@ export function SettingsClient({
             type="password"
             value={byokValue}
             onChange={(e) => setByokValue(e.target.value)}
-            placeholder="Pegá tu API key..."
+            placeholder={
+              byokProvider === "gemini"
+                ? "Pegá tu clave de Google AI Studio (ej. AQ.Ab8...)"
+                : "Pegá tu API key..."
+            }
             className="flex-1 min-w-[220px]"
           />
           <Button type="button" onClick={handleSaveByok} disabled={savingKey}>

@@ -148,12 +148,12 @@ export const DOCS_CORPUS: SeedDocChunk[] = [
     id: "doc-gemini-api",
     slug: "gemini-api-genai-sdk-structured",
     technology: "Gemini API",
-    versionLabel: "google-genai / 2026",
-    title: "SDK @google/genai: Modelos Gemini 2.5, Salida Estructurada y Embeddings",
-    sourceUrl: "https://ai.google.dev/gemini-api/docs/structured-output",
-    tags: ["gemini", "llm", "structured-output", "embeddings"],
+    versionLabel: "google-genai v3.12 / 2026–2027",
+    title: "SDK @google/genai: Claves de Autorización AQ., Gemini 4 Hydrogen, Helium y Salida Estructurada",
+    sourceUrl: "https://aistudio.google.com/docs/api-key.md",
+    tags: ["gemini", "llm", "structured-output", "embeddings", "auth-keys"],
     content:
-      "Integrá Gemini mediante el SDK oficial `@google/genai` (TypeScript) o `google-genai` (Python), evitando el paquete legado `@google/generative-ai`. Seleccioná `gemini-2.5-flash` para baja latencia y alto volumen (streaming, clasificación, tool calling) y `gemini-2.5-pro` para razonamiento complejo y auditorías. Pasá `responseMimeType: \"application/json\"` junto con `responseSchema` para garantizar JSON válido, configurá `thinkingBudget` acorde al SLA de latencia y generá embeddings normalizados consistentes entre ingesta y consulta.",
+      "Integrá Gemini mediante el SDK oficial `@google/genai` >= 3.8 (TypeScript) o `google-genai` (Python), evitando paquetes legados y modelos deprecados (`gemini-2.5-*`, `gemini-2.0-*`). Desde mayo de 2026 Google AI Studio emite claves de autorización `AQ.Ab8...` vinculadas a Service Accounts que se envían por cabecera `x-goog-api-key`. En el Free Tier usá `gemini-3.5-flash-lite` o `gemini-helium` para baja latencia y `gemini-4-hydrogen` (1M tokens) para razonamiento profundo, junto con `gemini-embedding-001` o `gemini-embedding-2` normalizados a 768 dimensiones.",
   },
   {
     id: "doc-vercel-ai-sdk-v7",

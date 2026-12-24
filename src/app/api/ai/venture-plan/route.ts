@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { venture, ventureModule } from "@/db/schema";
 import { generateVenturePlanFallback } from "@/lib/ai/fallback-engine";
-import { resolveModelForUser } from "@/lib/ai/provider";
+import { generateWithModelFailover } from "@/lib/ai/provider";
 import { requireApiUser } from "@/lib/session";
 
 export const maxDuration = 60;
@@ -144,22 +144,19 @@ export async function POST(req: Request) {
 
   let plan = generateVenturePlanFallback(parsed.data);
 
-  const resolved = await resolveModelForUser(session.user.id, "pro");
-  if (resolved) {
-    try {
-      const { output } = await generateText({
-        model: resolved.model,
-        output: Output.object({ schema: planSchema }),
-        instructions:
-          "Sos un Director de Venture Builder (YC Startup School + Lean Canvas). Generá 3 rutas realistas (bootstrap_zero, low_capital, accelerated) y un Lean Canvas completo en español adaptados al capital y horas del fundador.",
-        prompt: `Emprendimiento: ${parsed.data.name}\nIdea: ${parsed.data.ideaSummary}\nMercado: ${parsed.data.targetMarket}\nHabilidades: ${parsed.data.founderSkills}\nCapital disponible: ${parsed.data.capitalAvailable}\nHoras por semana: ${parsed.data.weeklyHours}`,
-      });
-      if (output && output.scenarios.length >= 3) {
-        plan = output;
-      }
-    } catch {
-      // Keep deterministic 3-track plan
-    }
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+    const { output } = await generateText({
+      model: candidate.model,
+      output: Output.object({ schema: planSchema }),
+      instructions:
+        "Sos un Director de Venture Builder (YC Startup School + Lean Canvas). Generá 3 rutas realistas (bootstrap_zero, low_capital, accelerated) y un Lean Canvas completo en español adaptados al capital y horas del fundador.",
+      prompt: `Emprendimiento: ${parsed.data.name}\nIdea: ${parsed.data.ideaSummary}\nMercado: ${parsed.data.targetMarket}\nHabilidades: ${parsed.data.founderSkills}\nCapital disponible: ${parsed.data.capitalAvailable}\nHoras por semana: ${parsed.data.weeklyHours}`,
+    });
+    if (!output || output.scenarios.length < 3) throw new Error("Incomplete venture plan output");
+    return output;
+  });
+  if (generated?.value) {
+    plan = generated.value;
   }
 
   const ventureId = nanoid();

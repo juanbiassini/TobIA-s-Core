@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { userProject } from "@/db/schema";
 import { generateProjectToolFallback } from "@/lib/ai/fallback-engine";
-import { resolveModelForUser } from "@/lib/ai/provider";
+import { generateWithModelFailover } from "@/lib/ai/provider";
 import { requireApiUser } from "@/lib/session";
 
 export const maxDuration = 60;
@@ -38,23 +38,21 @@ export async function POST(req: Request) {
     userProposal: parsed.data.userProposal,
   });
 
-  const resolved = await resolveModelForUser(session.user.id, "pro");
-  if (resolved) {
-    try {
-      const promptMap = {
-        prd: `Actuá como Product Manager senior. Generá un PRD realista y exigente en Markdown (historias de usuario, concurrencia, seguridad, KPIs y criterios de aceptación) para "${project.title}". Contexto: ${project.description || project.tagline}. Stack: ${project.stack.join(", ")}.`,
-        architect: `Actuá como Arquitecto Principal crítico. Revisá la propuesta SQL/API del estudiante para "${project.title}". Buscá cuellos de botella, falta de índices, race conditions y riesgos OWASP.\nPropuesta:\n${parsed.data.userProposal ?? "(vacía)"}`,
-        seed: `Generá un script TypeScript/SQL realista para poblar datos de carga (1.000+ filas) y casos borde (unicode, nulos, duplicados, XSS probe, concurrencia) para "${project.title}" (${project.stack.join(", ")}).`,
-      };
-      const { text } = await generateText({
-        model: resolved.model,
-        instructions: "Respondé siempre en español profesional, técnico y directo en Markdown limpio.",
-        prompt: promptMap[parsed.data.mode],
-      });
-      result = { title: result.title, output: text };
-    } catch {
-      // Keep fallback output
-    }
+  const promptMap = {
+    prd: `Actuá como Product Manager senior. Generá un PRD realista y exigente en Markdown (historias de usuario, concurrencia, seguridad, KPIs y criterios de aceptación) para "${project.title}". Contexto: ${project.description || project.tagline}. Stack: ${project.stack.join(", ")}.`,
+    architect: `Actuá como Arquitecto Principal crítico. Revisá la propuesta SQL/API del estudiante para "${project.title}". Buscá cuellos de botella, falta de índices, race conditions y riesgos OWASP.\nPropuesta:\n${parsed.data.userProposal ?? "(vacía)"}`,
+    seed: `Generá un script TypeScript/SQL realista para poblar datos de carga (1.000+ filas) y casos borde (unicode, nulos, duplicados, XSS probe, concurrencia) para "${project.title}" (${project.stack.join(", ")}).`,
+  };
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+    const { text } = await generateText({
+      model: candidate.model,
+      instructions: "Respondé siempre en español profesional, técnico y directo en Markdown limpio.",
+      prompt: promptMap[parsed.data.mode],
+    });
+    return text;
+  });
+  if (generated?.value) {
+    result = { title: result.title, output: generated.value };
   }
 
   if (parsed.data.mode === "prd") {

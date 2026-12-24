@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { userProfile, userProject, type CvData } from "@/db/schema";
-import { resolveModelForUser } from "@/lib/ai/provider";
+import { generateWithModelFailover } from "@/lib/ai/provider";
 import { requireApiUser } from "@/lib/session";
 
 export const maxDuration = 60;
@@ -64,26 +64,24 @@ export async function POST(req: Request) {
     "Mantené el CV en exactamente 1 carilla formato ATS (sin columnas gráficas complejas ni barras de progreso).",
   ];
 
-  const resolved = await resolveModelForUser(session.user.id, "pro");
-  if (resolved) {
-    try {
-      const { output } = await generateText({
-        model: resolved.model,
-        output: Output.object({ schema: cvOutputSchema }),
-        instructions:
-          "Sos un Tech Recruiter y Career Coach IT senior. Traducí experiencia real y proyectos técnicos a lenguaje de impacto ATS en español, conciso para que quepa en 1 carilla A4. No inventes empleos que el usuario no mencionó.",
-        prompt: `Perfil: ${profile?.targetRole} | Nivel: ${profile?.experienceLevel} | País: ${profile?.country}\nCV actual: ${JSON.stringify(currentCv)}\nTexto importado: ${(body.rawText ?? currentCv.rawImportedText ?? "").slice(0, 6000)}\nProyectos del bootcamp: ${completedProjects.map((p) => `${p.title} (${p.stack.join(", ")}): ${p.tagline}`).join(" | ")}`,
-      });
-      if (output) {
-        optimizedHeadline = output.headline;
-        optimizedSummary = output.summary;
-        optimizedSkills = output.skills.slice(0, 24);
-        if (output.experience.length > 0) optimizedExperience = output.experience;
-        suggestions = output.suggestions;
-      }
-    } catch {
-      // Keep heuristic ATS optimization
-    }
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+    const { output } = await generateText({
+      model: candidate.model,
+      output: Output.object({ schema: cvOutputSchema }),
+      instructions:
+        "Sos un Tech Recruiter y Career Coach IT senior. Traducí experiencia real y proyectos técnicos a lenguaje de impacto ATS en español, conciso para que quepa en 1 carilla A4. No inventes empleos que el usuario no mencionó.",
+      prompt: `Perfil: ${profile?.targetRole} | Nivel: ${profile?.experienceLevel} | País: ${profile?.country}\nCV actual: ${JSON.stringify(currentCv)}\nTexto importado: ${(body.rawText ?? currentCv.rawImportedText ?? "").slice(0, 6000)}\nProyectos del bootcamp: ${completedProjects.map((p) => `${p.title} (${p.stack.join(", ")}): ${p.tagline}`).join(" | ")}`,
+    });
+    if (!output) throw new Error("Empty CV output");
+    return output;
+  });
+  if (generated?.value) {
+    const output = generated.value;
+    optimizedHeadline = output.headline;
+    optimizedSummary = output.summary;
+    optimizedSkills = output.skills.slice(0, 24);
+    if (output.experience.length > 0) optimizedExperience = output.experience;
+    suggestions = output.suggestions;
   }
 
   const nextCv: CvData = {

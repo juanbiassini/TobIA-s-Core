@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { venture, ventureEvidence, ventureModule } from "@/db/schema";
 import { auditVentureEvidenceFallback } from "@/lib/ai/fallback-engine";
-import { resolveModelForUser } from "@/lib/ai/provider";
+import { generateWithModelFailover } from "@/lib/ai/provider";
 import { requireApiUser } from "@/lib/session";
 
 export const maxDuration = 60;
@@ -54,20 +54,19 @@ export async function POST(req: Request) {
     hasAttachment: Boolean(parsed.data.attachmentUrl),
   });
 
-  const resolved = await resolveModelForUser(session.user.id, "pro");
-  if (resolved) {
-    try {
-      const { output } = await generateText({
-        model: resolved.model,
-        output: Output.object({ schema: auditSchema }),
-        instructions:
-          "Sos un auditor crítico, honesto y constructivo de startups en TobIA's Core. Evaluá la evidencia real aportada por el fundador y decidí si va 'on_track', debe 'iterate' o 'pivot'. Respondé en español.",
-        prompt: `Emprendimiento: ${v.name} (${v.targetMarket})\nMódulo: ${mod.title}\nObjetivo: ${mod.objective}\nTipo de evidencia: ${parsed.data.evidenceType}\nDetalle: ${parsed.data.content}\nAdjunto: ${parsed.data.attachmentUrl ?? "ninguno"}`,
-      });
-      if (output) audit = output;
-    } catch {
-      // Keep heuristic evidence audit
-    }
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+    const { output } = await generateText({
+      model: candidate.model,
+      output: Output.object({ schema: auditSchema }),
+      instructions:
+        "Sos un auditor crítico, honesto y constructivo de startups en TobIA's Core. Evaluá la evidencia real aportada por el fundador y decidí si va 'on_track', debe 'iterate' o 'pivot'. Respondé en español.",
+      prompt: `Emprendimiento: ${v.name} (${v.targetMarket})\nMódulo: ${mod.title}\nObjetivo: ${mod.objective}\nTipo de evidencia: ${parsed.data.evidenceType}\nDetalle: ${parsed.data.content}\nAdjunto: ${parsed.data.attachmentUrl ?? "ninguno"}`,
+    });
+    if (!output) throw new Error("Empty audit output");
+    return output;
+  });
+  if (generated?.value) {
+    audit = generated.value;
   }
 
   const [evidence] = await db

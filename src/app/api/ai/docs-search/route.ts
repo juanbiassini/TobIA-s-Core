@@ -1,6 +1,6 @@
 import { generateText } from "ai";
 import { z } from "zod";
-import { resolveModelForUser } from "@/lib/ai/provider";
+import { generateWithModelFailover } from "@/lib/ai/provider";
 import { searchDocsAndWeb } from "@/lib/ai/tools";
 import { requireApiUser } from "@/lib/session";
 
@@ -28,21 +28,21 @@ export async function POST(req: Request) {
     synthesis += `\n\n**Contexto web adicional:** ${webSummary}`;
   }
 
-  const resolved = await resolveModelForUser(session.user.id, "fast");
-  if (resolved && docs.length > 0) {
-    try {
-      const context = docs
-        .map((d, i) => `[${i + 1}] ${d.technology} ${d.version} — ${d.title}: ${d.snippet} (${d.url})`)
-        .join("\n");
+  if (docs.length > 0) {
+    const context = docs
+      .map((d, i) => `[${i + 1}] ${d.technology} ${d.version} — ${d.title}: ${d.snippet} (${d.url})`)
+      .join("\n");
+    const generated = await generateWithModelFailover(session.user.id, "fast", async (candidate) => {
       const { text } = await generateText({
-        model: resolved.model,
+        model: candidate.model,
         instructions:
           "Sos el Curador de Documentación Oficial de TobIA's Core. Sintetizá únicamente a partir de las fuentes provistas, alertá sobre sintaxis deprecada y citá [1], [2] en español.",
         prompt: `Consulta: ${parsed.data.query}\n\nFuentes verificadas:\n${context}`,
       });
-      synthesis = text;
-    } catch {
-      // Keep curated synthesis
+      return text;
+    });
+    if (generated?.value) {
+      synthesis = generated.value;
     }
   }
 

@@ -53,10 +53,27 @@ export function decryptSecret(payload: string, rawSecret?: string): string {
 }
 
 /**
- * Produces a safe, non-reversible display mask for an API key.
+ * Cleans pasted API keys (trims whitespace, line breaks, and accidental surrounding quotes).
+ */
+export function normalizeApiKey(raw: string): string {
+  let trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+/**
+ * Produces a safe, non-reversible display mask for an API key (supports new `AQ.Ab8...` Authorization keys and classic keys).
  */
 export function maskApiKey(key: string): string {
-  const trimmed = key.trim();
+  const trimmed = normalizeApiKey(key);
   if (trimmed.length <= 8) return "••••••••";
+  if (trimmed.startsWith("AQ.") && trimmed.length > 12) {
+    return `${trimmed.slice(0, 6)}••••${trimmed.slice(-4)}`;
+  }
   return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
 }

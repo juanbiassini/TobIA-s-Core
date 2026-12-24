@@ -3,12 +3,13 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { userApiKey } from "@/db/schema";
-import { encryptSecret, maskApiKey } from "@/lib/security/crypto";
+import { verifyGeminiApiKeyLive } from "@/lib/ai/provider";
+import { encryptSecret, maskApiKey, normalizeApiKey } from "@/lib/security/crypto";
 import { requireApiUser } from "@/lib/session";
 
 const saveSchema = z.object({
   provider: z.enum(["gemini", "openai", "anthropic"]),
-  apiKey: z.string().min(10).max(300),
+  apiKey: z.string().min(10).max(400),
 });
 
 export async function GET() {
@@ -36,8 +37,29 @@ export async function POST(req: Request) {
   const parsed = saveSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return Response.json({ error: "API key inválida" }, { status: 400 });
 
-  const encryptedKey = encryptSecret(parsed.data.apiKey.trim());
-  const keyHint = maskApiKey(parsed.data.apiKey);
+  const cleanedKey = normalizeApiKey(parsed.data.apiKey);
+  if (cleanedKey.length < 10) {
+    return Response.json({ error: "API key demasiado corta o inválida." }, { status: 400 });
+  }
+
+  let verifiedModel: string | null = null;
+  if (parsed.data.provider === "gemini") {
+    const check = await verifyGeminiApiKeyLive(cleanedKey);
+    if (!check.valid) {
+      return Response.json(
+        {
+          error:
+            "Google Gemini rechazó esta API key (verificá que sea una clave activa de Google AI Studio formato AQ.... y que no esté revocada).",
+          reason: check.reason,
+        },
+        { status: 400 },
+      );
+    }
+    verifiedModel = check.activeModel;
+  }
+
+  const encryptedKey = encryptSecret(cleanedKey);
+  const keyHint = maskApiKey(cleanedKey);
 
   const [saved] = await db
     .insert(userApiKey)
@@ -61,7 +83,7 @@ export async function POST(req: Request) {
       updatedAt: userApiKey.updatedAt,
     });
 
-  return Response.json({ key: saved });
+  return Response.json({ key: saved, verifiedModel });
 }
 
 export async function DELETE(req: Request) {

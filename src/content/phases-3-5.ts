@@ -830,7 +830,7 @@ export async function streamSupportAssistant(params: {
   lookupInvoice: (orgId: string, invoiceNumber: string) => Promise<unknown>;
 }) {
   return streamText({
-    model: google("gemini-2.5-flash"),
+    model: google("gemini-helium"),
     abortSignal: params.abortSignal,
     stopWhen: stepCountIs(4), // Cortafuegos contra bucles de herramientas
     system:
@@ -877,7 +877,7 @@ class TriagedTicket(BaseModel):
 def triage_ticket(raw_ticket_text: str) -> TriagedTicket:
     client = genai.Client()
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=raw_ticket_text,
         config=types.GenerateContentConfig(
             system_instruction=(

@@ -57,7 +57,7 @@ openssl rand -base64 32   # ENCRYPTION_KEY
 
 Opcional (recomendado para producción):
 - **Base de datos gratis:** creá un proyecto en [Neon](https://neon.tech) o [Supabase](https://supabase.com) con `pgvector` y pegá `DATABASE_URL`.
-- **IA gratis:** creá una clave en [Google AI Studio](https://aistudio.google.com/apikey) y pegala en `GOOGLE_GENERATIVE_AI_API_KEY`.
+- **IA gratis:** creá una clave de autorización en [Google AI Studio](https://aistudio.google.com/apikey) (formato actual `AQ.Ab8...`) y pegala en `GOOGLE_GENERATIVE_AI_API_KEY`.
 - **OAuth / Email / Storage (opcionales):** `GITHUB_CLIENT_ID/SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `RESEND_API_KEY` y `S3_*` (Cloudflare R2). Si se dejan vacíos, la app degrada elegantemente en modo local sin errores.
 
 ### 2. Levantar PostgreSQL + `pgvector` local y cargar el contenido

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { codeReviewSubmission } from "@/db/schema";
 import { reviewCodeFallback } from "@/lib/ai/fallback-engine";
-import { resolveModelForUser } from "@/lib/ai/provider";
+import { generateWithModelFailover } from "@/lib/ai/provider";
 import { requireApiUser } from "@/lib/session";
 
 export const maxDuration = 60;
@@ -78,20 +78,19 @@ export async function POST(req: Request) {
     code,
   });
 
-  const resolved = await resolveModelForUser(session.user.id, "pro");
-  if (resolved) {
-    try {
-      const { output } = await generateText({
-        model: resolved.model,
-        output: Output.object({ schema: reviewOutputSchema }),
-        instructions:
-          "Sos un Tech Lead exigente revisando un Pull Request. Evaluá tipado estricto, seguridad OWASP, rendimiento, complejidad y legibilidad en español.",
-        prompt: `PR/Archivo: ${parsed.data.title} (${parsed.data.language})\n\nCódigo:\n\`\`\`${parsed.data.language}\n${code.slice(0, 18000)}\n\`\`\``,
-      });
-      if (output) review = output;
-    } catch {
-      // Keep heuristic review fallback
-    }
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+    const { output } = await generateText({
+      model: candidate.model,
+      output: Output.object({ schema: reviewOutputSchema }),
+      instructions:
+        "Sos un Tech Lead exigente revisando un Pull Request. Evaluá tipado estricto, seguridad OWASP, rendimiento, complejidad y legibilidad en español.",
+      prompt: `PR/Archivo: ${parsed.data.title} (${parsed.data.language})\n\nCódigo:\n\`\`\`${parsed.data.language}\n${code.slice(0, 18000)}\n\`\`\``,
+    });
+    if (!output) throw new Error("Empty structured output");
+    return output;
+  });
+  if (generated?.value) {
+    review = generated.value;
   }
 
   const [saved] = await db

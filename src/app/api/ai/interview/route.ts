@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { interviewSession, type InterviewMessage, userProject } from "@/db/schema";
 import { evaluateInterviewFallback } from "@/lib/ai/fallback-engine";
-import { resolveModelForUser } from "@/lib/ai/provider";
+import { generateWithModelFailover } from "@/lib/ai/provider";
 import { requireApiUser } from "@/lib/session";
 
 export const maxDuration = 60;
@@ -109,19 +109,19 @@ export async function POST(req: Request) {
     const candidateCount = nextMessages.filter((m) => m.role === "candidate").length;
     let reply = FOLLOWUP_QUESTIONS[Math.min(candidateCount - 1, FOLLOWUP_QUESTIONS.length - 1)];
 
-    const resolved = await resolveModelForUser(session.user.id, "pro");
-    if (resolved) {
-      try {
-        const transcript = nextMessages.map((m) => `${m.role === "interviewer" ? "Entrevistador" : "Candidato"}: ${m.content}`).join("\n");
-        const { text } = await generateText({
-          model: resolved.model,
-          instructions: `Sos un entrevistador técnico senior de ${existing.role} (${existing.difficulty}). Hacé una sola pregunta de seguimiento incisiva y realista en español (sin dar aún la nota final).`,
-          prompt: `Historial:\n${transcript}\n\nRespondé brevemente reconociendo un acierto o pidiendo precisión, y hacé la siguiente pregunta.`,
-        });
-        reply = text;
-      } catch {
-        // Keep structured follow-up
-      }
+    const transcript = nextMessages
+      .map((m) => `${m.role === "interviewer" ? "Entrevistador" : "Candidato"}: ${m.content}`)
+      .join("\n");
+    const generatedReply = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+      const { text } = await generateText({
+        model: candidate.model,
+        instructions: `Sos un entrevistador técnico senior de ${existing.role} (${existing.difficulty}). Hacé una sola pregunta de seguimiento incisiva y realista en español (sin dar aún la nota final).`,
+        prompt: `Historial:\n${transcript}\n\nRespondé brevemente reconociendo un acierto o pidiendo precisión, y hacé la siguiente pregunta.`,
+      });
+      return text;
+    });
+    if (generatedReply?.value) {
+      reply = generatedReply.value;
     }
 
     nextMessages.push({ role: "interviewer", content: reply, timestamp: new Date().toISOString() });
@@ -143,21 +143,22 @@ export async function POST(req: Request) {
     liveCode,
   });
 
-  const resolved = await resolveModelForUser(session.user.id, "pro");
-  if (resolved && candidateAnswers.length > 0) {
-    try {
-      const transcript = existing.messages
-        .map((m) => `${m.role === "interviewer" ? "Entrevistador" : "Candidato"}: ${m.content}`)
-        .join("\n");
+  if (candidateAnswers.length > 0) {
+    const transcript = existing.messages
+      .map((m) => `${m.role === "interviewer" ? "Entrevistador" : "Candidato"}: ${m.content}`)
+      .join("\n");
+    const generatedRubric = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
       const { output } = await generateText({
-        model: resolved.model,
+        model: candidate.model,
         output: Output.object({ schema: rubricSchema }),
         instructions: "Evaluá objetivamente una entrevista técnica IT en español devolviendo la rúbrica estructurada.",
         prompt: `Rol: ${existing.role} (${existing.difficulty})\nConversación:\n${transcript}\n\nLive Coding:\n${liveCode || "(sin código)"}`,
       });
-      if (output) rubric = output;
-    } catch {
-      // Keep heuristic rubric
+      if (!output) throw new Error("Empty rubric output");
+      return output;
+    });
+    if (generatedRubric?.value) {
+      rubric = generatedRubric.value;
     }
   }
 

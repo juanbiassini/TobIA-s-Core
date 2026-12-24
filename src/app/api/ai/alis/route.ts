@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { userProfile } from "@/db/schema";
-import { ALIS_SYSTEM_PROMPT, resolveModelForUser } from "@/lib/ai/provider";
+import { ALIS_SYSTEM_PROMPT, resolveModelCandidatesForUser } from "@/lib/ai/provider";
 import { createAlisTools } from "@/lib/ai/tools";
 import { generateAlisFallbackReply } from "@/lib/ai/fallback-engine";
 import { requireApiUser } from "@/lib/session";
@@ -85,8 +85,8 @@ export async function POST(req: Request) {
     // Keep default alias
   }
 
-  const resolved = await resolveModelForUser(session.user.id, "fast");
-  if (!resolved) {
+  const candidates = await resolveModelCandidatesForUser(session.user.id, "fast");
+  if (candidates.length === 0) {
     const reply = await generateAlisFallbackReply({
       message: lastUserText,
       alias,
@@ -100,41 +100,53 @@ export async function POST(req: Request) {
     ? `\n\nContexto actual del usuario: está en [${parsedBody.contextType ?? "plataforma"}] "${parsedBody.contextTitle}". Usá modo socrático estricto si pide resolver tareas o ejercicios.`
     : "";
 
+  const modelMessages = await convertToModelMessages(messages);
+
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       const id = `alis-${Date.now()}`;
       let emittedText = false;
 
-      try {
-        const result = streamText({
-          model: resolved.model,
-          instructions: `${ALIS_SYSTEM_PROMPT}\n\nNombre/alias del usuario: ${alias}.${contextAddon}`,
-          messages: await convertToModelMessages(messages),
-          tools: createAlisTools(session.user.id),
-          stopWhen: stepCountIs(5),
-        });
-
+      for (const candidate of candidates) {
+        if (emittedText) break;
         let started = false;
-        for await (const part of result.fullStream) {
-          if (part.type === "text-delta") {
-            const delta = (part as { text?: string; textDelta?: string }).text ?? (part as { textDelta?: string }).textDelta ?? "";
-            if (delta) {
-              if (!started) {
-                writer.write({ type: "text-start", id });
-                started = true;
+        try {
+          const result = streamText({
+            model: candidate.model,
+            instructions: `${ALIS_SYSTEM_PROMPT}\n\nNombre/alias del usuario: ${alias}.${contextAddon}`,
+            messages: modelMessages,
+            tools: createAlisTools(session.user.id),
+            stopWhen: stepCountIs(5),
+          });
+
+          for await (const part of result.fullStream) {
+            if (part.type === "text-delta") {
+              const delta =
+                (part as { text?: string; textDelta?: string }).text ??
+                (part as { textDelta?: string }).textDelta ??
+                "";
+              if (delta) {
+                if (!started) {
+                  writer.write({ type: "text-start", id });
+                  started = true;
+                }
+                writer.write({ type: "text-delta", id, delta });
+                emittedText = true;
               }
-              writer.write({ type: "text-delta", id, delta });
-              emittedText = true;
+            } else if (part.type === "error") {
+              throw new Error("Upstream AI stream error");
             }
-          } else if (part.type === "error") {
-            throw new Error("Upstream AI stream error");
           }
+          if (started) {
+            writer.write({ type: "text-end", id });
+          }
+        } catch {
+          if (started) {
+            writer.write({ type: "text-end", id });
+            break;
+          }
+          // Try next Free Tier Gemini model candidate before falling back!
         }
-        if (started) {
-          writer.write({ type: "text-end", id });
-        }
-      } catch {
-        // Provider auth/quota failed asynchronously inside stream — seamlessly fall back!
       }
 
       if (!emittedText) {

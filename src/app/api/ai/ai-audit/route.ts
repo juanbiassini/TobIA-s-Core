@@ -1,6 +1,6 @@
 import { generateText } from "ai";
 import { z } from "zod";
-import { resolveModelForUser } from "@/lib/ai/provider";
+import { generateWithModelFailover } from "@/lib/ai/provider";
 import { requireApiUser } from "@/lib/session";
 
 export const maxDuration = 45;
@@ -43,19 +43,17 @@ export async function POST(req: Request) {
 
   let feedback = `Detectaste **${matched.length} de ${parsed.data.plantedBugs.length}** vulnerabilidades o cuellos de botella clave en **${parsed.data.exerciseTitle}**. Puntaje: **${score}/100**.`;
 
-  const resolved = await resolveModelForUser(session.user.id, "pro");
-  if (resolved) {
-    try {
-      const { text } = await generateText({
-        model: resolved.model,
-        instructions:
-          "Sos un auditor senior de seguridad y rendimiento en AI-Assisted Engineering. Evaluá con rigor constructivo en español si el estudiante detectó los bugs sembrados por la IA.",
-        prompt: `Ejercicio: ${parsed.data.exerciseTitle}\nBugs reales: ${parsed.data.plantedBugs.join(" | ")}\nHallazgos del estudiante: ${parsed.data.userFindings}\nParche propuesto: ${parsed.data.userPatch ?? "(sin parche)"}`,
-      });
-      feedback = text;
-    } catch {
-      // Keep heuristic evaluation
-    }
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+    const { text } = await generateText({
+      model: candidate.model,
+      instructions:
+        "Sos un auditor senior de seguridad y rendimiento en AI-Assisted Engineering. Evaluá con rigor constructivo en español si el estudiante detectó los bugs sembrados por la IA.",
+      prompt: `Ejercicio: ${parsed.data.exerciseTitle}\nBugs reales: ${parsed.data.plantedBugs.join(" | ")}\nHallazgos del estudiante: ${parsed.data.userFindings}\nParche propuesto: ${parsed.data.userPatch ?? "(sin parche)"}`,
+    });
+    return text;
+  });
+  if (generated?.value) {
+    feedback = generated.value;
   }
 
   return Response.json({

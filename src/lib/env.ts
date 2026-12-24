@@ -2,11 +2,26 @@ import "server-only";
 import { z } from "zod";
 
 /**
+ * Strips accidental whitespace, newlines, or wrapping quotes often pasted into .env / Vercel UI.
+ */
+export function cleanEnvSecret(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  let cleaned = raw.trim();
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+/**
  * Centralised, validated server environment.
  *
- * Every optional integration degrades gracefully: the platform boots with only
- * DATABASE_URL + BETTER_AUTH_SECRET + ENCRYPTION_KEY, and features light up as
- * keys are added (OAuth providers, Gemini, Resend, R2...).
+ * Supports Google AI Studio's new Authorization API keys (`AQ.Ab8...`, default since May 2026)
+ * as well as restricted Standard keys, across `GOOGLE_GENERATIVE_AI_API_KEY`, `GEMINI_API_KEY`,
+ * or `GOOGLE_API_KEY`.
  */
 const serverSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -28,17 +43,19 @@ const serverSchema = z.object({
   // BYOK encryption — 32 bytes, base64 encoded (openssl rand -base64 32)
   ENCRYPTION_KEY: z.string().min(40).default("ZGV2LW9ubHktZW5jcnlwdGlvbi1rZXktMzJieXRlcyE="),
 
-  // AI
+  // AI (Google AI Studio Free Tier — supports AQ. Authorization keys & legacy restricted keys)
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
-  AI_MODEL_FAST: z.string().default("gemini-2.5-flash"),
-  AI_MODEL_PRO: z.string().default("gemini-2.5-pro"),
+  GEMINI_API_KEY: z.string().optional(),
+  GOOGLE_API_KEY: z.string().optional(),
+  AI_MODEL_FAST: z.string().default("gemini-3.5-flash-lite"),
+  AI_MODEL_PRO: z.string().default("gemini-4-hydrogen"),
   AI_MODEL_EMBEDDING: z.string().default("gemini-embedding-001"),
 
   // Email (Resend)
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("TobIA's Core <onboarding@resend.dev>"),
 
-  // Object storage (Cloudflare R2 / any S3-compatible). Falls back to local disk.
+  // Object storage (Cloudflare R2 / any S3-compatible). Falls back to local disk / inline data URL.
   S3_ENDPOINT: z.string().optional(),
   S3_REGION: z.string().default("auto"),
   S3_BUCKET: z.string().optional(),
@@ -56,10 +73,20 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
+export function getPlatformGeminiApiKey(): string | undefined {
+  return (
+    cleanEnvSecret(process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? env.GOOGLE_GENERATIVE_AI_API_KEY) ??
+    cleanEnvSecret(process.env.GOOGLE_API_KEY ?? env.GOOGLE_API_KEY) ??
+    cleanEnvSecret(process.env.GEMINI_API_KEY ?? env.GEMINI_API_KEY)
+  );
+}
+
 export const features = {
   github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
   google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
-  ai: Boolean(env.GOOGLE_GENERATIVE_AI_API_KEY),
+  get ai() {
+    return Boolean(getPlatformGeminiApiKey());
+  },
   email: Boolean(env.RESEND_API_KEY),
   objectStorage: Boolean(env.S3_ENDPOINT && env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY),
-} as const;
+};

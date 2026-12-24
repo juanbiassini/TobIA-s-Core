@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { userProfile } from "@/db/schema";
 import { generateJustInTimeFallback } from "@/lib/ai/fallback-engine";
-import { resolveModelForUser } from "@/lib/ai/provider";
+import { generateWithModelFailover } from "@/lib/ai/provider";
 import { requireApiUser } from "@/lib/session";
 
 export const maxDuration = 45;
@@ -29,29 +29,30 @@ export async function POST(req: Request) {
     .limit(1);
   const experienceLevel = profile?.experienceLevel ?? "Estudiante universitario";
 
-  const resolved = await resolveModelForUser(session.user.id, "fast");
-  if (resolved) {
-    try {
-      const modePrompts = {
-        analogy: "Creá una analogía cotidiana inolvidable y directa, seguida de cómo se conecta con el trabajo real.",
-        deep_dive: "Explicá qué pasa por debajo (internals), errores comunes en producción y qué pregunta haría un Tech Lead.",
-        comparison: "Armá una tabla Markdown comparando enfoques alternativos, trade-offs y cuándo elegir cada uno en 2027.",
-        mental_model: "Creá un modelo mental paso a paso tipo checklist práctico para resolver problemas de este tema.",
-      };
-      const { text } = await generateText({
-        model: resolved.model,
-        instructions:
-          "Sos un profesor senior de ingeniería de software de TobIA's Core. Respondé en español claro, conciso, práctico y en Markdown limpio.",
-        prompt: `Tema: ${parsed.data.topic}\nNivel del estudiante: ${experienceLevel}\nModo: ${modePrompts[parsed.data.mode]}\n${parsed.data.lessonContext ? `Contexto: ${parsed.data.lessonContext.slice(0, 1500)}` : ""}`,
-      });
-      return Response.json({
-        title: `Teoría Just-in-Time: ${parsed.data.topic}`,
-        markdown: text,
-        engine: resolved.provider,
-      });
-    } catch {
-      // Seamless fallback
-    }
+  const modePrompts = {
+    analogy: "Creá una analogía cotidiana inolvidable y directa, seguida de cómo se conecta con el trabajo real.",
+    deep_dive: "Explicá qué pasa por debajo (internals), errores comunes en producción y qué pregunta haría un Tech Lead.",
+    comparison: "Armá una tabla Markdown comparando enfoques alternativos, trade-offs y cuándo elegir cada uno en 2027.",
+    mental_model: "Creá un modelo mental paso a paso tipo checklist práctico para resolver problemas de este tema.",
+  };
+
+  const generated = await generateWithModelFailover(session.user.id, "fast", async (candidate) => {
+    const { text } = await generateText({
+      model: candidate.model,
+      instructions:
+        "Sos un profesor senior de ingeniería de software de TobIA's Core. Respondé en español claro, conciso, práctico y en Markdown limpio.",
+      prompt: `Tema: ${parsed.data.topic}\nNivel del estudiante: ${experienceLevel}\nModo: ${modePrompts[parsed.data.mode]}\n${parsed.data.lessonContext ? `Contexto: ${parsed.data.lessonContext.slice(0, 1500)}` : ""}`,
+    });
+    return text;
+  });
+
+  if (generated?.value) {
+    return Response.json({
+      title: `Teoría Just-in-Time: ${parsed.data.topic}`,
+      markdown: generated.value,
+      engine: generated.used.provider,
+      modelId: generated.used.modelId,
+    });
   }
 
   const fallback = generateJustInTimeFallback({
