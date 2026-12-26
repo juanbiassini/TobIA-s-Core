@@ -90,7 +90,7 @@ export default async function LessonDetailPage({ params }: { params: Promise<{ s
         </figure>
       ) : null}
 
-      <JustInTimePanel topic={item.title} lessonContext={item.contentMarkdown} />
+      <JustInTimePanel topic={item.title} lessonContext={item.contentMarkdown.slice(0, 3500)} />
 
       <article className="rounded-2xl border border-border bg-card p-6 sm:p-8">
         <MarkdownRenderer content={item.contentMarkdown} />

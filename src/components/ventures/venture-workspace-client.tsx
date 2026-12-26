@@ -391,6 +391,7 @@ export function VentureWorkspaceClient({
           return (
             <div
               key={sc.id}
+              data-testid={`venture-track-${sc.id}`}
               className={cn(
                 "flex flex-col rounded-2xl border p-6 transition-colors",
                 active ? "border-primary bg-primary/8" : "border-border bg-card",

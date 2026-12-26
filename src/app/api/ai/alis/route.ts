@@ -10,7 +10,11 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { userProfile } from "@/db/schema";
-import { ALIS_SYSTEM_PROMPT, resolveModelCandidatesForUser } from "@/lib/ai/provider";
+import {
+  ALIS_SYSTEM_PROMPT,
+  markModelCandidateThrottled,
+  resolveModelCandidatesForUser,
+} from "@/lib/ai/provider";
 import { createAlisTools } from "@/lib/ai/tools";
 import { generateAlisFallbackReply } from "@/lib/ai/fallback-engine";
 import { requireApiUser } from "@/lib/session";
@@ -110,9 +114,19 @@ export async function POST(req: Request) {
       for (const candidate of candidates) {
         if (emittedText) break;
         let started = false;
+        const controller = new AbortController();
+        const firstTokenTimer = setTimeout(() => {
+          if (!started) controller.abort(new Error("First token timeout"));
+        }, 10_000);
+        const maxStreamTimer = setTimeout(() => {
+          controller.abort(new Error("Max stream duration exceeded"));
+        }, 25_000);
+
         try {
           const result = streamText({
             model: candidate.model,
+            maxRetries: 0,
+            abortSignal: controller.signal,
             instructions: `${ALIS_SYSTEM_PROMPT}\n\nNombre/alias del usuario: ${alias}.${contextAddon}`,
             messages: modelMessages,
             tools: createAlisTools(session.user.id),
@@ -127,6 +141,7 @@ export async function POST(req: Request) {
                 "";
               if (delta) {
                 if (!started) {
+                  clearTimeout(firstTokenTimer);
                   writer.write({ type: "text-start", id });
                   started = true;
                 }
@@ -141,11 +156,16 @@ export async function POST(req: Request) {
             writer.write({ type: "text-end", id });
           }
         } catch {
-          if (started) {
+          if (!started) {
+            markModelCandidateThrottled(candidate);
+          } else {
             writer.write({ type: "text-end", id });
             break;
           }
           // Try next Free Tier Gemini model candidate before falling back!
+        } finally {
+          clearTimeout(firstTokenTimer);
+          clearTimeout(maxStreamTimer);
         }
       }
 

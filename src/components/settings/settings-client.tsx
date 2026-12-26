@@ -86,9 +86,38 @@ export function SettingsClient({
   const [byokValue, setByokValue] = React.useState("");
   const [savingKey, setSavingKey] = React.useState(false);
 
+  const resizeAvatarIfPossible = async (file: File): Promise<File> => {
+    if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const maxDim = 320;
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      bitmap.close();
+      const targetType = "image/webp";
+      const blob =
+        (await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, targetType, 0.85))) ??
+        (await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85)));
+      if (!blob) return file;
+      const ext = blob.type === "image/webp" ? ".webp" : ".jpg";
+      const baseName = file.name.replace(/\.[^.]+$/, "") || "avatar";
+      return new File([blob], `${baseName}${ext}`, { type: blob.type });
+    } catch {
+      return file;
+    }
+  };
+
   const handleAvatarUpload = async (file: File) => {
+    const processedFile = await resizeAvatarIfPossible(file);
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", processedFile);
     fd.append("folder", "avatars");
     try {
       const res = await fetch("/api/upload", { method: "POST", body: fd });

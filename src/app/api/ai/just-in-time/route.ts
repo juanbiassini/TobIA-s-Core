@@ -12,7 +12,7 @@ export const maxDuration = 45;
 const schema = z.object({
   topic: z.string().min(2).max(200),
   mode: z.enum(["analogy", "deep_dive", "comparison", "mental_model"]).default("analogy"),
-  lessonContext: z.string().max(4000).optional(),
+  lessonContext: z.string().max(30000).optional(),
 });
 
 export async function POST(req: Request) {
@@ -36,9 +36,11 @@ export async function POST(req: Request) {
     mental_model: "Creá un modelo mental paso a paso tipo checklist práctico para resolver problemas de este tema.",
   };
 
-  const generated = await generateWithModelFailover(session.user.id, "fast", async (candidate) => {
+  const generated = await generateWithModelFailover(session.user.id, "fast", async (candidate, abortSignal) => {
     const { text } = await generateText({
       model: candidate.model,
+      maxRetries: 0,
+      abortSignal,
       instructions:
         "Sos un profesor senior de ingeniería de software de TobIA's Core. Respondé en español claro, conciso, práctico y en Markdown limpio.",
       prompt: `Tema: ${parsed.data.topic}\nNivel del estudiante: ${experienceLevel}\nModo: ${modePrompts[parsed.data.mode]}\n${parsed.data.lessonContext ? `Contexto: ${parsed.data.lessonContext.slice(0, 1500)}` : ""}`,

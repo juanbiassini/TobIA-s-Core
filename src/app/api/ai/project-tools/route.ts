@@ -43,9 +43,11 @@ export async function POST(req: Request) {
     architect: `Actuá como Arquitecto Principal crítico. Revisá la propuesta SQL/API del estudiante para "${project.title}". Buscá cuellos de botella, falta de índices, race conditions y riesgos OWASP.\nPropuesta:\n${parsed.data.userProposal ?? "(vacía)"}`,
     seed: `Generá un script TypeScript/SQL realista para poblar datos de carga (1.000+ filas) y casos borde (unicode, nulos, duplicados, XSS probe, concurrencia) para "${project.title}" (${project.stack.join(", ")}).`,
   };
-  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate, abortSignal) => {
     const { text } = await generateText({
       model: candidate.model,
+      maxRetries: 0,
+      abortSignal,
       instructions: "Respondé siempre en español profesional, técnico y directo en Markdown limpio.",
       prompt: promptMap[parsed.data.mode],
     });

@@ -78,9 +78,11 @@ export async function POST(req: Request) {
     code,
   });
 
-  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate, abortSignal) => {
     const { output } = await generateText({
       model: candidate.model,
+      maxRetries: 0,
+      abortSignal,
       output: Output.object({ schema: reviewOutputSchema }),
       instructions:
         "Sos un Tech Lead exigente revisando un Pull Request. Evaluá tipado estricto, seguridad OWASP, rendimiento, complejidad y legibilidad en español.",

@@ -144,12 +144,14 @@ export async function POST(req: Request) {
 
   let plan = generateVenturePlanFallback(parsed.data);
 
-  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate, abortSignal) => {
     const { output } = await generateText({
       model: candidate.model,
+      maxRetries: 0,
+      abortSignal,
       output: Output.object({ schema: planSchema }),
       instructions:
-        "Sos un Director de Venture Builder (YC Startup School + Lean Canvas). Generá 3 rutas realistas (bootstrap_zero, low_capital, accelerated) y un Lean Canvas completo en español adaptados al capital y horas del fundador.",
+        'Sos un Director de Venture Builder (YC Startup School + Lean Canvas). Generá 3 rutas realistas (bootstrap_zero, low_capital, accelerated) y un Lean Canvas completo en español adaptados al capital y horas del fundador. Usá exactamente los nombres "Ruta Bootstrap $0", "Ruta Capital Bajo" y "Ruta Acelerada" para los 3 escenarios.',
       prompt: `Emprendimiento: ${parsed.data.name}\nIdea: ${parsed.data.ideaSummary}\nMercado: ${parsed.data.targetMarket}\nHabilidades: ${parsed.data.founderSkills}\nCapital disponible: ${parsed.data.capitalAvailable}\nHoras por semana: ${parsed.data.weeklyHours}`,
     });
     if (!output || output.scenarios.length < 3) throw new Error("Incomplete venture plan output");

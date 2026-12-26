@@ -39,7 +39,7 @@ export default function RegisterPage() {
   const handleOAuth = async (provider: "github" | "google") => {
     if (!oauth[provider]) {
       toast.info(
-        `El registro con ${provider === "github" ? "GitHub" : "Google"} se habilita automáticamente al cargar las credenciales OAuth en .env.local.`,
+        "El acceso rápido con GitHub/Google es opcional y no está activo aún. Ingresá directamente con tu correo y contraseña.",
       );
       return;
     }
@@ -108,7 +108,7 @@ export default function RegisterPage() {
           Continuar con GitHub
         </Button>
         <Button type="button" variant="outline" onClick={() => handleOAuth("google")} className="w-full gap-2">
-          <TechIcon name="gemini" size={16} />
+          <TechIcon name="google" size={16} />
           Continuar con Google
         </Button>
       </div>

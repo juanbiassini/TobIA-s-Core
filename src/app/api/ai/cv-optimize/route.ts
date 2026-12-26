@@ -64,9 +64,11 @@ export async function POST(req: Request) {
     "Mantené el CV en exactamente 1 carilla formato ATS (sin columnas gráficas complejas ni barras de progreso).",
   ];
 
-  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate, abortSignal) => {
     const { output } = await generateText({
       model: candidate.model,
+      maxRetries: 0,
+      abortSignal,
       output: Output.object({ schema: cvOutputSchema }),
       instructions:
         "Sos un Tech Recruiter y Career Coach IT senior. Traducí experiencia real y proyectos técnicos a lenguaje de impacto ATS en español, conciso para que quepa en 1 carilla A4. No inventes empleos que el usuario no mencionó.",

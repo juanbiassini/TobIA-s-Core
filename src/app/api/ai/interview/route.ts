@@ -112,9 +112,11 @@ export async function POST(req: Request) {
     const transcript = nextMessages
       .map((m) => `${m.role === "interviewer" ? "Entrevistador" : "Candidato"}: ${m.content}`)
       .join("\n");
-    const generatedReply = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+    const generatedReply = await generateWithModelFailover(session.user.id, "pro", async (candidate, abortSignal) => {
       const { text } = await generateText({
         model: candidate.model,
+        maxRetries: 0,
+        abortSignal,
         instructions: `Sos un entrevistador técnico senior de ${existing.role} (${existing.difficulty}). Hacé una sola pregunta de seguimiento incisiva y realista en español (sin dar aún la nota final).`,
         prompt: `Historial:\n${transcript}\n\nRespondé brevemente reconociendo un acierto o pidiendo precisión, y hacé la siguiente pregunta.`,
       });
@@ -147,9 +149,11 @@ export async function POST(req: Request) {
     const transcript = existing.messages
       .map((m) => `${m.role === "interviewer" ? "Entrevistador" : "Candidato"}: ${m.content}`)
       .join("\n");
-    const generatedRubric = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+    const generatedRubric = await generateWithModelFailover(session.user.id, "pro", async (candidate, abortSignal) => {
       const { output } = await generateText({
         model: candidate.model,
+        maxRetries: 0,
+        abortSignal,
         output: Output.object({ schema: rubricSchema }),
         instructions: "Evaluá objetivamente una entrevista técnica IT en español devolviendo la rúbrica estructurada.",
         prompt: `Rol: ${existing.role} (${existing.difficulty})\nConversación:\n${transcript}\n\nLive Coding:\n${liveCode || "(sin código)"}`,

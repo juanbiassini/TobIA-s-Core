@@ -58,7 +58,13 @@ describe("Email & Password security validation", () => {
 });
 
 describe("Gemini Authorization Key (AQ.) & 2026–2027 Free Tier model routing", async () => {
-  const { detectGeminiKeyFormat, normalizeGeminiModelId } = await import("@/lib/ai/provider");
+  const {
+    detectGeminiKeyFormat,
+    normalizeGeminiModelId,
+    markModelCandidateThrottled,
+    isModelCandidateThrottled,
+    resetModelCooldownsForTests,
+  } = await import("@/lib/ai/provider");
 
   it("detects new AQ. authorization keys and classic restricted AIza keys", () => {
     expect(detectGeminiKeyFormat("AQ.Ab8FakeUnitTestKey1234567890abcdefWXYZ")).toBe("authorization_aq");
@@ -74,5 +80,18 @@ describe("Gemini Authorization Key (AQ.) & 2026–2027 Free Tier model routing",
     expect(normalizeGeminiModelId("gemini-4-argon", "pro")).toBe("gemini-4-hydrogen");
     expect(normalizeGeminiModelId("gemini-helium", "fast")).toBe("gemini-helium");
     expect(normalizeGeminiModelId("gemini-4-hydrogen", "pro")).toBe("gemini-4-hydrogen");
+  });
+
+  it("tracks throttled model cooldowns and clears them cleanly", async () => {
+    resetModelCooldownsForTests();
+    const candidate = { source: "platform" as const, provider: "gemini" as const, modelId: "gemini-4-hydrogen" };
+    expect(isModelCandidateThrottled(candidate)).toBe(false);
+    markModelCandidateThrottled(candidate, 60_000);
+    expect(isModelCandidateThrottled(candidate)).toBe(true);
+    markModelCandidateThrottled(candidate, -1);
+    expect(isModelCandidateThrottled(candidate)).toBe(false);
+    markModelCandidateThrottled(candidate, 60_000);
+    resetModelCooldownsForTests();
+    expect(isModelCandidateThrottled(candidate)).toBe(false);
   });
 });

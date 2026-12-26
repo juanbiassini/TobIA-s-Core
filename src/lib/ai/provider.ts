@@ -61,16 +61,43 @@ export function normalizeGeminiModelId(rawModelId: string | undefined, tier: Mod
   return lower;
 }
 
+const COOLDOWN_MS = 5 * 60_000;
+const FAST_FAIL_MODELS = new Set(["gemini-4-hydrogen", "gemini-helium", "gemini-3.8-flash"]);
+const throttledModelsUntil = new Map<string, number>();
+
+export function candidateKey(c: Pick<ResolvedModel, "source" | "provider" | "modelId">): string {
+  return `${c.source}:${c.provider}:${c.modelId}`;
+}
+
+export function markModelCandidateThrottled(
+  c: Pick<ResolvedModel, "source" | "provider" | "modelId">,
+  durationMs = COOLDOWN_MS,
+): void {
+  throttledModelsUntil.set(candidateKey(c), Date.now() + durationMs);
+}
+
+export function isModelCandidateThrottled(c: Pick<ResolvedModel, "source" | "provider" | "modelId">): boolean {
+  const key = candidateKey(c);
+  const until = throttledModelsUntil.get(key);
+  if (until === undefined) return false;
+  if (Date.now() >= until) {
+    throttledModelsUntil.delete(key);
+    return false;
+  }
+  return true;
+}
+
+export function resetModelCooldownsForTests(): void {
+  throttledModelsUntil.clear();
+}
+
 function buildGeminiCandidateIds(tier: ModelTier): string[] {
   const configured =
     tier === "pro"
       ? normalizeGeminiModelId(env.AI_MODEL_PRO, "pro")
       : normalizeGeminiModelId(env.AI_MODEL_FAST, "fast");
 
-  const chain =
-    tier === "pro"
-      ? [configured, "gemini-4-hydrogen", "gemini-helium", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
-      : [configured, "gemini-3.5-flash-lite", "gemini-helium", "gemini-4-hydrogen"];
+  const chain = [configured, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-helium"];
 
   return Array.from(new Set(chain));
 }
@@ -138,7 +165,17 @@ export async function resolveModelCandidatesForUser(
     }
   }
 
-  return candidates;
+  const healthy: ResolvedModel[] = [];
+  const throttled: ResolvedModel[] = [];
+  for (const candidate of candidates) {
+    if (isModelCandidateThrottled(candidate)) {
+      throttled.push(candidate);
+    } else {
+      healthy.push(candidate);
+    }
+  }
+
+  return [...healthy, ...throttled];
 }
 
 /**
@@ -154,19 +191,29 @@ export async function resolveModelForUser(
 }
 
 /**
- * Executes an AI generation function across the user's prioritized model failover chain.
+ * Executes an AI generation function across the user's prioritized model failover chain
+ * with strict per-model abort timeouts and a 32s total deadline.
  */
 export async function generateWithModelFailover<T>(
   userId: string | null,
   tier: ModelTier,
-  run: (candidate: ResolvedModel) => Promise<T>,
+  run: (candidate: ResolvedModel, abortSignal: AbortSignal) => Promise<T>,
 ): Promise<{ value: T; used: ResolvedModel } | null> {
   const candidates = await resolveModelCandidatesForUser(userId, tier);
+  const deadline = Date.now() + 32_000;
+
   for (const candidate of candidates) {
+    if (Date.now() >= deadline - 1500) break;
+
+    const perCandidateMs =
+      candidate.provider === "gemini" && FAST_FAIL_MODELS.has(candidate.modelId) ? 8_000 : 16_000;
+    const timeoutMs = Math.min(perCandidateMs, Math.max(2_000, deadline - Date.now()));
+
     try {
-      const value = await run(candidate);
+      const value = await run(candidate, AbortSignal.timeout(timeoutMs));
       return { value, used: candidate };
     } catch {
+      markModelCandidateThrottled(candidate);
       // Try next candidate in failover chain (e.g. gemini-4-hydrogen -> gemini-3.5-flash-lite)
     }
   }

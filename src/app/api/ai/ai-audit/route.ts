@@ -43,9 +43,11 @@ export async function POST(req: Request) {
 
   let feedback = `Detectaste **${matched.length} de ${parsed.data.plantedBugs.length}** vulnerabilidades o cuellos de botella clave en **${parsed.data.exerciseTitle}**. Puntaje: **${score}/100**.`;
 
-  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate, abortSignal) => {
     const { text } = await generateText({
       model: candidate.model,
+      maxRetries: 0,
+      abortSignal,
       instructions:
         "Sos un auditor senior de seguridad y rendimiento en AI-Assisted Engineering. Evaluá con rigor constructivo en español si el estudiante detectó los bugs sembrados por la IA.",
       prompt: `Ejercicio: ${parsed.data.exerciseTitle}\nBugs reales: ${parsed.data.plantedBugs.join(" | ")}\nHallazgos del estudiante: ${parsed.data.userFindings}\nParche propuesto: ${parsed.data.userPatch ?? "(sin parche)"}`,

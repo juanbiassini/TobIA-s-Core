@@ -34,7 +34,7 @@ export default function LoginPage() {
   const handleOAuth = async (provider: "github" | "google") => {
     if (!oauth[provider]) {
       toast.info(
-        `El acceso con ${provider === "github" ? "GitHub" : "Google"} se activa al agregar las claves OAuth en .env.local. Mientras tanto, ingresá con tu correo y contraseña.`,
+        "El acceso rápido con GitHub/Google es opcional y no está activo aún. Ingresá directamente con tu correo y contraseña.",
       );
       return;
     }
@@ -138,7 +138,7 @@ export default function LoginPage() {
           GitHub
         </Button>
         <Button type="button" variant="outline" onClick={() => handleOAuth("google")} className="w-full gap-2">
-          <TechIcon name="gemini" size={16} />
+          <TechIcon name="google" size={16} />
           Google
         </Button>
       </div>

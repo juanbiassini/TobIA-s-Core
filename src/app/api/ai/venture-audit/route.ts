@@ -16,7 +16,7 @@ const schema = z.object({
   title: z.string().min(2).max(160),
   evidenceType: z.enum(["text", "screenshot", "link", "metrics"]).default("text"),
   content: z.string().min(10).max(8000),
-  attachmentUrl: z.string().optional().nullable(),
+  attachmentUrl: z.string().max(8_500_000).optional().nullable(),
 });
 
 const auditSchema = z.object({
@@ -54,9 +54,11 @@ export async function POST(req: Request) {
     hasAttachment: Boolean(parsed.data.attachmentUrl),
   });
 
-  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate) => {
+  const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate, abortSignal) => {
     const { output } = await generateText({
       model: candidate.model,
+      maxRetries: 0,
+      abortSignal,
       output: Output.object({ schema: auditSchema }),
       instructions:
         "Sos un auditor crítico, honesto y constructivo de startups en TobIA's Core. Evaluá la evidencia real aportada por el fundador y decidí si va 'on_track', debe 'iterate' o 'pivot'. Respondé en español.",

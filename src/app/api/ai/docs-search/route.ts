@@ -32,9 +32,11 @@ export async function POST(req: Request) {
     const context = docs
       .map((d, i) => `[${i + 1}] ${d.technology} ${d.version} — ${d.title}: ${d.snippet} (${d.url})`)
       .join("\n");
-    const generated = await generateWithModelFailover(session.user.id, "fast", async (candidate) => {
+    const generated = await generateWithModelFailover(session.user.id, "fast", async (candidate, abortSignal) => {
       const { text } = await generateText({
         model: candidate.model,
+        maxRetries: 0,
+        abortSignal,
         instructions:
           "Sos el Curador de Documentación Oficial de TobIA's Core. Sintetizá únicamente a partir de las fuentes provistas, alertá sobre sintaxis deprecada y citá [1], [2] en español.",
         prompt: `Consulta: ${parsed.data.query}\n\nFuentes verificadas:\n${context}`,

@@ -14,7 +14,7 @@ const profileSchema = z.object({
   weeklyHours: z.number().min(2).max(60).optional(),
   country: z.string().max(60).optional(),
   bio: z.string().max(1000).optional(),
-  avatarUrl: z.string().max(500).optional().nullable(),
+  avatarUrl: z.string().max(8_500_000).optional().nullable(),
   isPortfolioPublic: z.boolean().optional(),
   socialLinks: z
     .object({
