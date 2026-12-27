@@ -95,3 +95,14 @@ describe("Gemini Authorization Key (AQ.) & 2026–2027 Free Tier model routing",
     expect(isModelCandidateThrottled(candidate)).toBe(false);
   });
 });
+
+describe("Resend API key detection & sanitization", async () => {
+  const { detectResendKeyFormat } = await import("@/lib/email");
+
+  it("detects re_ keys, strips wrapping quotes, and handles empty values", () => {
+    expect(detectResendKeyFormat("re_FakeUnitTestKey123456")).toBe("resend_re");
+    expect(detectResendKeyFormat(' "re_FakeUnitTestKey123456" \n')).toBe("resend_re");
+    expect(detectResendKeyFormat("")).toBe("none");
+    expect(detectResendKeyFormat(null)).toBe("none");
+  });
+});

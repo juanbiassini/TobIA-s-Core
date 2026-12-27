@@ -81,12 +81,22 @@ export function getPlatformGeminiApiKey(): string | undefined {
   );
 }
 
+export function getResendApiKey(): string | undefined {
+  return cleanEnvSecret(process.env.RESEND_API_KEY ?? env.RESEND_API_KEY);
+}
+
+export function getEmailFrom(): string {
+  return cleanEnvSecret(process.env.EMAIL_FROM ?? env.EMAIL_FROM) ?? "TobIA's Core <onboarding@resend.dev>";
+}
+
 export const features = {
   github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
   google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
   get ai() {
     return Boolean(getPlatformGeminiApiKey());
   },
-  email: Boolean(env.RESEND_API_KEY),
+  get email() {
+    return Boolean(getResendApiKey());
+  },
   objectStorage: Boolean(env.S3_ENDPOINT && env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY),
 };

@@ -168,7 +168,7 @@ export function SettingsClient({
       });
       if (res.error) throw new Error(res.error.message);
       setOtpSent(true);
-      toast.success("Código OTP de 6 dígitos enviado (o guardado en dev_outbox en entorno local).");
+      toast.success("Código OTP de 6 dígitos enviado. Revisá tu bandeja de entrada (y carpeta de Spam).");
     } catch {
       toast.error("No se pudo enviar el código OTP.");
     }

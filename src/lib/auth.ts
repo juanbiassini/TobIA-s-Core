@@ -24,13 +24,20 @@ const vercelProdOrigin = process.env.VERCEL_PROJECT_PRODUCTION_URL
   : undefined;
 const vercelDeployOrigin = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined;
 
+function isLocalhostUrl(u?: string | null): boolean {
+  if (!u) return false;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(u.trim());
+}
+
+const resolvedBaseUrl = vercelProdOrigin
+  ? (env.BETTER_AUTH_URL && !isLocalhostUrl(env.BETTER_AUTH_URL) ? env.BETTER_AUTH_URL : undefined) ??
+    (!isLocalhostUrl(env.NEXT_PUBLIC_APP_URL) ? env.NEXT_PUBLIC_APP_URL : undefined) ??
+    vercelProdOrigin
+  : (env.BETTER_AUTH_URL ?? env.NEXT_PUBLIC_APP_URL);
+
 export const auth = betterAuth({
   appName: "TobIA's Core",
-  baseURL:
-    env.BETTER_AUTH_URL ??
-    (env.NEXT_PUBLIC_APP_URL !== "http://localhost:3000" ? env.NEXT_PUBLIC_APP_URL : vercelProdOrigin) ??
-    vercelDeployOrigin ??
-    env.NEXT_PUBLIC_APP_URL,
+  baseURL: resolvedBaseUrl,
   trustedOrigins: Array.from(
     new Set(
       [
@@ -55,11 +62,15 @@ export const auth = betterAuth({
     revokeSessionsOnPasswordReset: true,
     resetPasswordTokenExpiresIn: 60 * 30,
     sendResetPassword: async ({ user, url }) => {
+      const safeUrl =
+        vercelProdOrigin && isLocalhostUrl(url)
+          ? url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, vercelProdOrigin)
+          : url;
       await sendEmail({
         to: user.email,
         subject: "Restablecé tu contraseña — TobIA's Core",
         template: "reset-password",
-        data: { name: user.name, url },
+        data: { name: user.name, url: safeUrl },
       });
     },
   },
@@ -126,7 +137,7 @@ export const auth = betterAuth({
     emailOTP({
       otpLength: 6,
       expiresIn: 60 * 10,
-      sendVerificationOnSignUp: features.email,
+      sendVerificationOnSignUp: false,
       async sendVerificationOTP({ email, otp, type }) {
         await sendEmail({
           to: email,
