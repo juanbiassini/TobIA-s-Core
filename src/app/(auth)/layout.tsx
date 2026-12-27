@@ -37,10 +37,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
         <div className="relative z-10 max-w-md">
           <p className="font-mono text-xs font-semibold uppercase tracking-widest text-sky-400">
-            Seguridad de estándar senior
+            Control de acceso y verificación
           </p>
-          <h2 className="mt-3 text-3xl font-bold leading-tight text-white">
-            Un solo núcleo para estudiar, programar, auditar y emprender.
+          <h2 className="mt-3 font-heading text-3xl font-bold leading-tight text-white">
+            Un entorno integrado para formación técnica, portafolio verificable y proyectos.
           </h2>
         </div>
         <div className="relative z-10 grid grid-cols-3 gap-4 border-t border-white/15 pt-6 text-white/90">
@@ -49,12 +49,12 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <p className="text-xs text-slate-300">Fases técnicas</p>
           </div>
           <div>
-            <p className="text-xl font-bold">6</p>
-            <p className="text-xs text-slate-300">Proyectos reales</p>
+            <p className="text-xl font-bold">15</p>
+            <p className="text-xs text-slate-300">Lecciones con diagramas</p>
           </div>
           <div>
             <p className="text-xl font-bold">2FA</p>
-            <p className="text-xs text-slate-300">TOTP + BYOK</p>
+            <p className="text-xs text-slate-300">OTP + TOTP + BYOK</p>
           </div>
         </div>
       </div>

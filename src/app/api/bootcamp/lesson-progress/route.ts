@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { userLessonProgress, userUpdateRead } from "@/db/schema";
 import { requireApiUser } from "@/lib/session";
+import { recordUserDailyActivity } from "@/lib/streak-server";
 
 const schema = z.discriminatedUnion("kind", [
   z.object({
@@ -40,6 +41,7 @@ export async function POST(req: Request) {
           completedAt: parsed.data.status === "completed" ? new Date() : null,
         },
       });
+    await recordUserDailyActivity(session.user.id);
     return Response.json({ ok: true });
   }
 
@@ -53,6 +55,7 @@ export async function POST(req: Request) {
     .onConflictDoNothing({
       target: [userUpdateRead.userId, userUpdateRead.updateId],
     });
+  await recordUserDailyActivity(session.user.id);
 
   return Response.json({ ok: true });
 }

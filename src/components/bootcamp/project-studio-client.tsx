@@ -195,7 +195,17 @@ export function ProjectStudioClient({ project }: { project: ProjectDetailDTO }) 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label>Estado del proyecto</Label>
-            <Select value={status} onValueChange={setStatus}>
+            <Select
+              value={status}
+              onValueChange={(nextStatus) => {
+                if ((nextStatus === "in_progress" || nextStatus === "completed") && status === "pending") {
+                  setFeatured(true);
+                } else if (nextStatus === "pending") {
+                  setFeatured(false);
+                }
+                setStatus(nextStatus);
+              }}
+            >
               <SelectTrigger className="mt-1.5">
                 <SelectValue />
               </SelectTrigger>

@@ -62,7 +62,7 @@ export function AlisFloatingWidget() {
         <AlisBookIcon size={40} pulse={!open} />
         <span className="hidden text-left sm:block">
           <span className="block text-xs font-bold leading-none text-foreground">Alis</span>
-          <span className="mt-0.5 block text-[10px] text-sky-400">Tu mentora IA</span>
+          <span className="mt-0.5 block text-[10px] text-sky-400">Asistente técnico</span>
         </span>
       </motion.button>
     </>

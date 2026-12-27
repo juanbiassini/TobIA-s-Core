@@ -88,10 +88,10 @@ export async function PATCH(req: Request) {
     .insert(userProfile)
     .values({
       userId: session.user.id,
-      alias: d.alias ?? session.user.name ?? "Builder",
-      headline: d.headline ?? "Full-Stack & Applied AI Engineer",
+      alias: d.alias ?? session.user.name ?? "Estudiante",
+      headline: d.headline ?? "Desarrollador de Software en Formación",
       targetRole: d.targetRole ?? "Full Stack",
-      experienceLevel: d.experienceLevel ?? "Estudiante universitario",
+      experienceLevel: d.experienceLevel ?? "Formación Técnica o Académica",
       weeklyHours: d.weeklyHours ?? 12,
       country: d.country ?? "Uruguay",
       bio: d.bio ?? "",

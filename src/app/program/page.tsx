@@ -87,7 +87,7 @@ export default function ProgramPage() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Button size="lg" asChild>
                 <Link href="/register">
-                  Empieza ya
+                  Comenzar programa
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>

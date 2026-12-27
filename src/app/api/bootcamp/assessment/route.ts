@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { assessment, assessmentAttempt, userLessonProgress, type AssessmentAnswerResult } from "@/db/schema";
 import { requireApiUser } from "@/lib/session";
+import { recordUserDailyActivity } from "@/lib/streak-server";
 
 const submitSchema = z.object({
   assessmentId: z.string().min(1),
@@ -81,5 +82,6 @@ export async function POST(req: Request) {
       });
   }
 
+  await recordUserDailyActivity(session.user.id);
   return Response.json({ attempt, passingScore: found.passingScore });
 }

@@ -3,9 +3,17 @@ import type {
   CodeReviewIssue,
   InterviewRubric,
   LeanCanvasData,
+  VentureArchetypeId,
+  VentureCustomMetric,
   VentureScenarioTrack,
 } from "@/db/schema";
 import { fetchLiveWeather, searchDocsAndWeb } from "@/lib/ai/tools";
+import {
+  VENTURE_ARCHETYPES,
+  buildInitialCustomMetrics,
+  detectVentureArchetype,
+  type VentureModuleBlueprint,
+} from "@/lib/venture-archetypes";
 
 const SPOILER_REGEX =
   /\b(haceme la tarea|hazme la tarea|dame todo el c[oó]digo|pasame la respuesta|resuelvelo todo|resolvelo todo|dame la soluci[oó]n completa|decime la opci[oó]n correcta)\b/i;
@@ -18,7 +26,7 @@ export async function generateAlisFallbackReply(input: {
   contextType?: string;
   contextTitle?: string;
 }): Promise<string> {
-  const name = input.alias || "corazón";
+  const name = input.alias || "estudiante";
   const text = input.message.trim();
   const lower = text.toLowerCase();
 
@@ -37,34 +45,34 @@ export async function generateAlisFallbackReply(input: {
     }
     const wx = await fetchLiveWeather(city);
     if (wx.ok) {
-      return `¡Hola, ${name}! Consulté el clima en vivo para **${wx.city}${wx.country ? `, ${wx.country}` : ""}** 💙\n\n- **Condición:** ${wx.condition}\n- **Temperatura:** ${wx.temperatureC}°C (sensación térmica ${wx.feelsLikeC}°C)\n- **Humedad:** ${wx.humidityPct}%\n- **Viento:** ${wx.windKmh} km/h\n\n*Fuente: ${wx.source}.* Si estás por arrancar a estudiar, ¡un mate o un cafecito y a romperla!`;
+      return `Hola, ${name}. Consulté el estado meteorológico en tiempo real para **${wx.city}${wx.country ? `, ${wx.country}` : ""}**:\n\n- **Condición:** ${wx.condition}\n- **Temperatura:** ${wx.temperatureC}°C (sensación térmica ${wx.feelsLikeC}°C)\n- **Humedad:** ${wx.humidityPct}%\n- **Viento:** ${wx.windKmh} km/h\n\n*Fuente: ${wx.source}.*`;
     }
-    return `¡Hola, ${name}! Intenté consultar el clima en tiempo real para **${city}**, pero el servicio no respondió recién. Probá de nuevo en unos segundos y mientras tanto contame en qué te puedo ayudar hoy 💙`;
+    return `Hola, ${name}. No fue posible obtener el reporte meteorológico en tiempo real para **${city}** en este momento. Reintentá en unos segundos o indicame tu consulta técnica.`;
   }
 
   // 2. Socratic anti-spoiler mode
   if (SPOILER_REGEX.test(text) || (input.contextType === "lesson" && /(soluci[oó]n|respuesta|haceme)/i.test(lower))) {
     const topicLabel = input.contextTitle ? ` sobre **${input.contextTitle}**` : "";
-    return `¡Ay, ${name}! Sabés que te quiero ayudar un montón, pero **no es buena idea darte toda la solución servida de una sola vez**${topicLabel} 💙. Cuando copiás el resultado completo, tu cerebro se saltea justo el momento en que realmente aprendés a depurar y defender código en entrevistas.\n\nHagámoslo **juntos y paso a paso**, ¿te parece?\n\n1. **Primero definamos el contrato:** ¿qué entrada recibe el problema y qué salida exacta esperás?\n2. **Segundo, el caso feliz:** escribí solo la primera línea o el pseudocódigo del flujo principal.\n3. **Tercero, los casos borde:** ¿qué debería pasar si llega un dato vacío, nulo o duplicado?\n\nContame qué pensás para el paso 1 y yo te doy la siguiente pista con cariño.`;
+    return `Hola, ${name}. No es buena idea entregarte la solución completa de una sola vez${topicLabel}, porque omitir el proceso de diseño y depuración reduce tu capacidad para resolver y defender problemas técnicos reales.\n\nTrabajemos **paso a paso**:\n\n1. **Contrato de datos:** ¿qué entradas exactas recibe el módulo y qué salida o error tipado debe devolver?\n2. **Flujo principal:** redactá un primer esquema o pseudocódigo del caso nominal.\n3. **Casos borde:** ¿cómo debería responder ante valores vacíos, duplicados o fallos externos?\n\nCompartime tu propuesta para el paso 1 y te daré una pista concreta para avanzar.`;
   }
 
   // 3. Documentation & general RAG fallback
   const search = await searchDocsAndWeb(text, 3);
   const top = search.docs[0];
   if (top && top.score > 0.12) {
-    const contextLine = input.contextTitle ? ` dentro de **${input.contextTitle}**` : "";
-    return `¡Hola, ${name}! Qué buena pregunta${contextLine} 💙\n\nRevisé la documentación curada de **TobIA's Core** y esto es lo más relevante (**${top.technology} · ${top.version}**):\n\n> **${top.title}**\n> ${top.snippet}...\n\nFuente oficial: ${top.url}\n\nPara asegurarnos de que te quede clarísimo: ¿querés que lo bajemos a una analogía del mundo real, o preferís que te tire un mini reto práctico para probarlo? *(Podés guardar esta respuesta con el botón "Guardar nota").*`;
+    const contextLine = input.contextTitle ? ` en el contexto de **${input.contextTitle}**` : "";
+    return `Hola, ${name}. A partir de la documentación técnica indexada en **TobIA's Core**${contextLine}, este es el extracto más relevante (**${top.technology} · ${top.version}**):\n\n> **${top.title}**\n> ${top.snippet}...\n\nFuente oficial: ${top.url}\n\nSi necesitás profundizar, puedo preparar un ejemplo mínimo reproducible o una comparativa técnica de alternativas. *(Podés registrar este extracto en tu Cuaderno mediante "Guardar nota").*`;
   }
 
   if (search.webSummary) {
-    return `¡Hola, ${name}! Esto encontré para orientarte de forma clara y directa 💙\n\n${search.webSummary}\n\n¿Querés que profundicemos en cómo aplicarlo a tu proyecto o te preparo un esquema paso a paso para tu cuaderno de notas?`;
+    return `Hola, ${name}. Esta es la información encontrada para orientar tu consulta:\n\n${search.webSummary}\n\nIndicame si querés analizar cómo aplicarlo a tu arquitectura actual o estructurarlo como nota técnica.`;
   }
 
-  // 4. General sweet professional mentoring
+  // 4. General formal technical mentoring
   const scopeNote = input.contextTitle
-    ? `Estamos viendo **${input.contextTitle}**. `
+    ? `Contexto activo: **${input.contextTitle}**. `
     : "";
-  return `¡Hola, ${name}! Qué lindo que estés avanzando hoy 💙 ${scopeNote}Contame exactamente qué parte te genera dudas o qué estás intentando construir y lo vamos desmenuzando juntos.\n\nMientras tanto, tres preguntas rápidas para destrabar cualquier problema técnico:\n- ¿Cuál es el comportamiento actual vs. el esperado?\n- ¿Qué error exacto o síntoma ves (en consola, red o tipos)?\n- ¿Qué cambio mínimo podrías probar ahora para verificar tu hipótesis?\n\nCuando me compartas eso, avanzamos paso a paso con calma y nivel senior.`;
+  return `Hola, ${name}. ${scopeNote}Describime con precisión el problema técnico o decisión de diseño que estás evaluando.\n\nPara analizarlo de forma estructurada, conviene precisar tres puntos:\n- **Comportamiento actual frente al esperado.**\n- **Mensaje de error exacto** (en consola, red, SQL o compilador TypeScript).\n- **Hipótesis o prueba mínima** que ya intentaste verificar.\n\nCon esos datos avanzamos paso a paso.`;
 }
 
 export function generateJustInTimeFallback(input: {
@@ -268,13 +276,13 @@ ${stackLine}
 ${proposal ? `> Analicé tu diseño (${proposal.length} caracteres).` : "> Revisión base para iniciar tu diseño SQL + API."}
 
 ### 1. Integridad y Concurrencia
-- ${mentionsTx ? "✅ Bien: contemplás transacciones para proteger invariantes." : "⚠️ **Riesgo de race condition:** no mencionaste transacciones ACID ni bloqueo optimista/pesimista (\`SELECT ... FOR UPDATE\`) en escrituras concurrentes."}
+- ${mentionsTx ? "[OK] Contemplás transacciones para proteger invariantes." : "[ADVERTENCIA] **Riesgo de race condition:** no mencionaste transacciones ACID ni bloqueo optimista/pesimista (\`SELECT ... FOR UPDATE\`) en escrituras concurrentes."}
 
 ### 2. Rendimiento de Base de Datos
-- ${mentionsIndex ? "✅ Bien: incluiste índices/claves para evitar sequential scans." : "⚠️ **Cuello de botella probable:** definí índices compuestos en las columnas más filtradas y claves foráneas (\`user_id\`, \`created_at\`, \`status\`)."}
+- ${mentionsIndex ? "[OK] Incluiste índices/claves para evitar sequential scans." : "[ADVERTENCIA] **Cuello de botella probable:** definí índices compuestos en las columnas más filtradas y claves foráneas (\`user_id\`, \`created_at\`, \`status\`)."}
 
 ### 3. Seguridad y Autorización (OWASP)
-- ${mentionsAuth ? "✅ Bien: considerás autorización/propiedad de recursos." : "🚨 **Riesgo IDOR:** cada endpoint mutador debe validar \`user_id\` / rol desde la sesión verificada en servidor, nunca confiar en un ID enviado por el cliente."}
+- ${mentionsAuth ? "[OK] Considerás autorización/propiedad de recursos." : "[CRÍTICO] **Riesgo IDOR:** cada endpoint mutador debe validar \`user_id\` / rol desde la sesión verificada en servidor, nunca confiar en un ID enviado por el cliente."}
 
 ### 4. Próximo paso recomendado
 Escribí un diagrama ER mínimo (tablas, PK, FK, UNIQUE) y listá los 3 endpoints críticos con sus códigos HTTP (\`200/201/400/401/403/409/429\`).`,
@@ -298,7 +306,7 @@ export interface EdgeRecord {
 export function buildTestDataset(count = 1000): EdgeRecord[] {
   const edgeCases: EdgeRecord[] = [
     { id: nanoid(), externalKey: "dup-key-001", amountCents: 0, label: "Monto cero límite", createdAt: new Date() },
-    { id: nanoid(), externalKey: "unicode-ñáé", amountCents: 99999999, label: "Unicode 🚀 日本語 & acentos", createdAt: new Date("2026-01-01T00:00:00Z") },
+    { id: nanoid(), externalKey: "unicode-ñáé", amountCents: 99999999, label: "Unicode Internacional 日本語 & acentos", createdAt: new Date("2026-01-01T00:00:00Z") },
     { id: nanoid(), externalKey: "xss-probe", amountCents: 100, label: "<script>alert('test')</script>", createdAt: new Date() },
   ];
 
@@ -375,85 +383,65 @@ export function generateVenturePlanFallback(input: {
   founderSkills: string;
   capitalAvailable: string;
   weeklyHours: number;
+  archetype?: VentureArchetypeId | "auto";
+  intakeAnswers?: Record<string, string>;
 }): {
+  archetype: VentureArchetypeId;
   tagline: string;
   estimatedMonthsToLaunch: number;
   scenarios: VentureScenarioTrack[];
   leanCanvas: LeanCanvasData;
+  canvasLabels: Record<keyof LeanCanvasData, string>;
+  customMetrics: VentureCustomMetric[];
+  modules: VentureModuleBlueprint[];
 } {
+  const resolvedArchetype = detectVentureArchetype({
+    explicit: input.archetype,
+    name: input.name,
+    ideaSummary: input.ideaSummary,
+    targetMarket: input.targetMarket,
+  });
+  const bp = VENTURE_ARCHETYPES[resolvedArchetype];
+  const answers = input.intakeAnswers ?? {};
   const safeHours = Math.max(2, input.weeklyHours || 6);
-  const baseMonths = safeHours >= 15 ? 2 : safeHours >= 8 ? 3 : 4;
+  const estimatedMonthsToLaunch = safeHours >= 15 ? 2 : safeHours >= 8 ? 3 : 4;
 
-  const scenarios: VentureScenarioTrack[] = [
-    {
-      id: "bootstrap_zero",
-      name: "Ruta Bootstrap $0",
-      initialBudget: "$0 USD",
-      timeToValidate: "2 a 3 semanas",
-      timeToMonetize: `${baseMonths} a ${baseMonths + 1} meses`,
-      weeklyHoursNeeded: `${safeHours} h/semana`,
-      riskLevel: "Bajo",
-      summary: "Validación manual tipo concierge, preventa antes de programar y cero costos fijos de infraestructura.",
-      keyMoves: [
-        "Entrevistar a 10 personas del nicho usando The Mom Test (sin vender aún).",
-        "Armar landing gratuita + formulario + link de reserva/pago por transferencia.",
-        "Entregar el servicio manualmente a los primeros 3 clientes pagos para aprender el proceso real.",
-      ],
-      firstRevenueChannel: "Venta directa por WhatsApp / LinkedIn / referidos de confianza.",
-    },
-    {
-      id: "low_capital",
-      name: "Ruta Capital Bajo",
-      initialBudget: "$150 – $500 USD",
-      timeToValidate: "1 a 2 semanas",
-      timeToMonetize: "6 a 8 semanas",
-      weeklyHoursNeeded: `${Math.max(8, safeHours)} h/semana`,
-      riskLevel: "Moderado",
-      summary: "Dominio propio, MVP SaaS en capa gratuita y pequeñas pruebas controladas de pauta o prospección.",
-      keyMoves: [
-        "Registrar dominio profesional y desplegar MVP en Vercel/Neon/Cloudflare free tier.",
-        "Invertir presupuesto chico en micro-campañas de prueba para medir costo por lead (CPL).",
-        "Automatizar onboarding, cobranza y seguimiento post-venta desde la primera semana.",
-      ],
-      firstRevenueChannel: "Landing de conversión + prospección saliente + pauta local segmentada.",
-    },
-    {
-      id: "accelerated",
-      name: "Ruta Acelerada",
-      initialBudget: "$1,500+ USD",
-      timeToValidate: "1 semana",
-      timeToMonetize: "3 a 5 semanas",
-      weeklyHoursNeeded: `${Math.max(15, safeHours)} h/semana`,
-      riskLevel: "Medio-Alto",
-      summary: "Alianzas B2B estratégicas, marca profesional, adquisición paga continua y automatización de entrega.",
-      keyMoves: [
-        "Cerrar 2–3 socios o clientes ancla B2B antes del lanzamiento público.",
-        "Delegar diseño/contenido repetitivo para enfocar 100% del tiempo del fundador en ventas y producto.",
-        "Implementar analítica de cohortes, retención y upsells trimestrales.",
-      ],
-      firstRevenueChannel: "Ventas B2B outbound + partners estratégicos + pauta multicanal.",
-    },
-  ];
+  const scenarios = bp.buildScenarios({
+    name: input.name,
+    targetMarket: input.targetMarket,
+    weeklyHours: safeHours,
+    intakeAnswers: answers,
+  });
 
-  const leanCanvas: LeanCanvasData = {
-    problem: `El segmento "${input.targetMarket}" pierde tiempo, dinero o oportunidades intentando resolver: ${input.ideaSummary.slice(0, 140)}`,
-    solution: `Oferta mínima viable enfocada en entregar un resultado medible rápido para ${input.name} sin fricción innecesaria.`,
-    uniqueValueProp: `${input.name}: solución práctica y confiable diseñada específicamente para ${input.targetMarket}.`,
-    customerSegments: input.targetMarket,
-    channels: "Mensajería directa (WhatsApp/LinkedIn), contenido educativo corto, referidos y alianzas locales.",
-    revenueStreams: "Suscripción mensual recurrente, abono de implementación inicial o comisión por resultado.",
-    costStructure: "Tiempo del fundador + herramientas free tier inicialmente; dominio y marketing variable solo tras validar ventas.",
-    keyMetrics: "Entrevistas válidas, tasa de respuesta, primeros clientes pagos, margen bruto y retención a 30/90 días.",
-    unfairAdvantage: input.founderSkills
-      ? `Combinación de habilidades del fundador (${input.founderSkills.slice(0, 100)}) y cercanía real con el problema.`
-      : "Velocidad de ejecución, cercanía al cliente y mejora continua guiada por evidencia real.",
-  };
+  const leanCanvas = bp.buildCanvas({
+    name: input.name,
+    ideaSummary: input.ideaSummary,
+    targetMarket: input.targetMarket,
+    founderSkills: input.founderSkills,
+    intakeAnswers: answers,
+  });
+
+  const modules = bp.buildModules({
+    name: input.name,
+    ideaSummary: input.ideaSummary,
+    targetMarket: input.targetMarket,
+    intakeAnswers: answers,
+  });
+
+  const tagline =
+    resolvedArchetype === "creator_media"
+      ? `Canal y audiencia en ${input.targetMarket} (${bp.shortLabel})`
+      : `${bp.shortLabel} orientado a ${input.targetMarket}`;
 
   return {
-    tagline: `De la idea a clientes reales en ${input.targetMarket}`,
-    estimatedMonthsToLaunch: baseMonths,
+    archetype: resolvedArchetype,
+    tagline,
+    estimatedMonthsToLaunch,
     scenarios,
     leanCanvas,
+    canvasLabels: bp.canvasLabels,
+    customMetrics: buildInitialCustomMetrics(resolvedArchetype),
+    modules,
   };
 }
 
@@ -462,38 +450,103 @@ export function auditVentureEvidenceFallback(input: {
   evidenceType: string;
   content: string;
   hasAttachment: boolean;
+  archetype?: string;
 }): { verdict: "on_track" | "iterate" | "pivot"; score: number; critique: string; nextActions: string[] } {
   const len = input.content.trim().length;
   const hasNumbers = /\d+/.test(input.content);
-  const hasCustomerQuote = /"[^"]+"|dijo|coment[oó]|pidi[oó]|pag[oó]|entrevist/i.test(input.content);
+  const hasDomainSignal =
+    /"[^"]+"|dijo|coment[oó]|pidi[oó]|pag[oó]|entrevist|ctr|retenci[oó]n|avd|vistas|views|suscriptor|short|video|episodio|comunidad|pedido|venta/i.test(
+      input.content,
+    );
 
   let score = 58;
   if (len > 80) score += 12;
   if (len > 220) score += 8;
   if (hasNumbers) score += 10;
-  if (hasCustomerQuote) score += 8;
+  if (hasDomainSignal) score += 8;
   if (input.hasAttachment) score += 6;
   score = Math.min(96, score);
 
   const verdict: "on_track" | "iterate" | "pivot" = score >= 80 ? "on_track" : score >= 62 ? "iterate" : "pivot";
+  const arch = input.archetype ?? "saas_software";
+
+  let critique = "";
+  let nextActions: string[] = [];
+
+  if (arch === "creator_media") {
+    critique =
+      verdict === "on_track"
+        ? `Evidencia editorial sólida en **${input.moduleTitle}**. Los datos de rendimiento (retención, CTR o comentarios de audiencia) permiten iterar con criterio objetivo.`
+        : verdict === "iterate"
+          ? `Avance parcial en **${input.moduleTitle}**. Sumá métricas verificables del canal (CTR de miniatura, retención a 30 segundos, AVD o comentarios concretos) para validar qué formato funciona.`
+          : `Atención en **${input.moduleTitle}**: la evidencia todavía es demasiado general. Antes de invertir más horas en edición, publicá una prueba corta con título/miniatura claros y medí la retención real.`;
+    nextActions = [
+      hasNumbers
+        ? "Compará el CTR de miniatura y la retención en los primeros 30 segundos contra tus últimos 3 videos o Shorts."
+        : "Registrá al menos 3 métricas de YouTube/plataforma (impresiones, CTR %, retención media AVD o suscriptores ganados).",
+      hasDomainSignal
+        ? "Agrupá las preguntas repetidas en los comentarios para convertirlas en guiones de próximos episodios."
+        : "Copiá 3 comentarios o dudas textuales de espectadores para ajustar el ángulo del próximo video.",
+      "Definí una mejora puntual de gancho inicial, ritmo de edición o cadencia semanal antes de tu siguiente entrega.",
+    ];
+  } else if (arch === "ecommerce_d2c") {
+    critique =
+      verdict === "on_track"
+        ? `Evidencia comercial consistente en **${input.moduleTitle}**. Tu catálogo y márgenes muestran tracción verificable.`
+        : verdict === "iterate"
+          ? `Buen progreso en **${input.moduleTitle}**, pero necesitás precisiones sobre conversión de tienda, margen unitario con envío y ticket promedio (AOV).`
+          : `En **${input.moduleTitle}** faltan señales reales de compra. Validá demanda y costos logísticos antes de ampliar inventario.`;
+    nextActions = [
+      "Verificá el margen neto real por pedido descontando comisiones, empaque y costo de envío.",
+      "Analizá la tasa de conversión de la ficha de producto y consultas frecuentes de envío.",
+      "Ejecutá una prueba de 7 días sobre tu producto principal recopilando reseñas de compradores.",
+    ];
+  } else if (arch === "education_community") {
+    critique =
+      verdict === "on_track"
+        ? `Evidencia educativa sólida en **${input.moduleTitle}**. La participación y claridad del programa validan el formato.`
+        : verdict === "iterate"
+          ? `Progreso inicial en **${input.moduleTitle}**. Detallá tasa de finalización, dudas recurrentes y feedback directo de participantes.`
+          : `En **${input.moduleTitle}** conviene validar primero un módulo piloto corto con retroalimentación verificable.`;
+    nextActions = [
+      "Medí qué porcentaje de participantes completó el primer ejercicio práctico o sesión en vivo.",
+      "Reuní 3 testimonios concretos sobre claridad del temario y resultado obtenido.",
+      "Simplificá el bloque con mayor abandono antes de abrir la siguiente cohorte.",
+    ];
+  } else if (arch === "local_physical") {
+    critique =
+      verdict === "on_track"
+        ? `Evidencia operativa sólida en **${input.moduleTitle}**. Los datos de afluencia y reservas respaldan la ejecución.`
+        : verdict === "iterate"
+          ? `Avance parcial en **${input.moduleTitle}**. Registrá reservas semanales, margen por turno/servicio y reseñas locales.`
+          : `En **${input.moduleTitle}** se requiere evidencia tangible de demanda local antes de asumir mayores costos fijos.`;
+    nextActions = [
+      "Documentá ocupación/reservas por franja horaria y costo fijo cubierto por semana.",
+      "Solicitá reseñas verificadas en Google Maps tras cada atención completada.",
+      "Probá una promoción local acotada de 7 días y medí cuántas personas repiten.",
+    ];
+  } else {
+    critique =
+      verdict === "on_track"
+        ? `Evidencia sólida en **${input.moduleTitle}**. Aportás datos concretos y verificables que reducen el riesgo antes de invertir más recursos.`
+        : verdict === "iterate"
+          ? `Buen avance en **${input.moduleTitle}**, pero todavía falta evidencia cuantitativa más precisa (métricas reales, citas textuales o señales de adopción) para consolidar este hito.`
+          : `Atención en **${input.moduleTitle}**: la evidencia actual es demasiado general. Conviene ejecutar una prueba directa con usuarios reales antes de continuar construyendo.`;
+    nextActions = [
+      hasNumbers
+        ? "Documentá la tasa de conversión o retención exacta entre cada etapa del flujo."
+        : "Agregá al menos 3 métricas concretas (interacciones, respuestas, registros o tiempo invertido).",
+      hasDomainSignal
+        ? "Agrupá las fricciones o dudas repetidas para priorizar el ajuste de producto o propuesta."
+        : "Incluí 3 frases textuales recogidas de usuarios o participantes reales sin reinterpretarlas.",
+      "Definí un único experimento acotado para los próximos 7 días y volvé a auditar el resultado.",
+    ];
+  }
 
   return {
     verdict,
     score,
-    critique:
-      verdict === "on_track"
-        ? `Evidencia sólida en **${input.moduleTitle}**. Aportás señales concretas y verificables que reducen el riesgo antes de invertir más tiempo o dinero.`
-        : verdict === "iterate"
-          ? `Buen avance en **${input.moduleTitle}**, pero todavía falta evidencia cuantitativa más dura (números reales, citas textuales o compromiso de pago) para dar el hito por blindado.`
-          : `Atención en **${input.moduleTitle}**: la evidencia actual es demasiado vaga o basada en supuestos. Antes de construir más, validá el problema con personas reales que tengan el dolor hoy.`,
-    nextActions: [
-      hasNumbers
-        ? "Documentá la tasa de conversión exacta entre cada paso del embudo."
-        : "Agregá al menos 3 métricas concretas (contactos, respuestas, ventas o horas invertidas).",
-      hasCustomerQuote
-        ? "Agrupá las objeciones repetidas y convertilas en preguntas frecuentes de tu oferta."
-        : "Incluí 3 frases textuales que hayan dicho tus clientes potenciales (sin interpretarlas).",
-      "Definí un único experimento pequeño para ejecutar en los próximos 7 días y volver a auditar.",
-    ],
+    critique,
+    nextActions,
   };
 }

@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import type {
   LeanCanvasData,
   VentureChecklistItem,
+  VentureCustomMetric,
   VentureMetrics,
   VentureScenarioTrack,
 } from "@/db/schema";
@@ -25,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { buildInitialCustomMetrics, getArchetypeBlueprint } from "@/lib/venture-archetypes";
 import { cn } from "@/lib/utils";
 
 interface VentureModuleDTO {
@@ -63,6 +65,10 @@ interface VentureDetailProps {
     selectedTrack: string;
     estimatedMonthsToLaunch: number;
     status: string;
+    archetype?: string;
+    intakeAnswers?: Record<string, string>;
+    canvasLabels?: Partial<Record<keyof LeanCanvasData, string>>;
+    customMetrics?: VentureCustomMetric[];
     scenarios: VentureScenarioTrack[];
     leanCanvas: LeanCanvasData;
     metrics: VentureMetrics;
@@ -77,12 +83,58 @@ const VERDICT_META: Record<string, { label: string; style: string }> = {
   pivot: { label: "⚠ Replantear enfoque", style: "border-rose-500/40 bg-rose-500/10 text-rose-400" },
 };
 
+const CANVAS_KEYS: Array<keyof LeanCanvasData> = [
+  "problem",
+  "solution",
+  "uniqueValueProp",
+  "customerSegments",
+  "channels",
+  "unfairAdvantage",
+  "keyMetrics",
+  "costStructure",
+  "revenueStreams",
+];
+
+function getEvidencePlaceholders(archetype: string): { title: string; content: string } {
+  if (archetype === "creator_media") {
+    return {
+      title: "Ej: Guion + retención del episodio piloto #1",
+      content: "Pegá enlace al video/canal, CTR de miniatura, retención media (AVD) y comentarios reales de la audiencia...",
+    };
+  }
+  if (archetype === "ecommerce_d2c") {
+    return {
+      title: "Ej: Prueba de catálogo y margen de envío",
+      content: "Registrá visitas, tasa de conversión, margen unitario con envío y consultas reales de compradores...",
+    };
+  }
+  if (archetype === "education_community") {
+    return {
+      title: "Ej: Cohorte piloto y tasa de finalización",
+      content: "Describí asistencia, entregables completados, dudas frecuentes y comentarios de participantes...",
+    };
+  }
+  if (archetype === "local_physical") {
+    return {
+      title: "Ej: Demanda semanal y reservas locales",
+      content: "Detallá reservas recibidas, ticket promedio, costos fijos del local y reseñas verificadas...",
+    };
+  }
+  return {
+    title: "Ej: 6 pruebas o entrevistas de validación",
+    content: "Pegá los resultados reales, métricas observadas, enlaces o citas textuales de usuarios...",
+  };
+}
+
 export function VentureWorkspaceClient({
   venture,
   initialModules,
   initialEvidences,
 }: VentureDetailProps) {
   const router = useRouter();
+  const bp = getArchetypeBlueprint(venture.archetype);
+  const placeholders = getEvidencePlaceholders(venture.archetype ?? bp.id);
+
   const [selectedTrack, setSelectedTrack] = React.useState(venture.selectedTrack);
   const [modules, setModules] = React.useState(initialModules);
   const [evidences, setEvidences] = React.useState(initialEvidences);
@@ -97,8 +149,13 @@ export function VentureWorkspaceClient({
   const [uploading, setUploading] = React.useState(false);
   const [evolving, setEvolving] = React.useState(false);
 
-  // Metrics
-  const [metrics, setMetrics] = React.useState(venture.metrics);
+  // Domain-adapted custom metrics
+  const [customMetrics, setCustomMetrics] = React.useState<VentureCustomMetric[]>(() =>
+    venture.customMetrics && venture.customMetrics.length > 0
+      ? venture.customMetrics
+      : buildInitialCustomMetrics(bp.id),
+  );
+  const [savingMetrics, setSavingMetrics] = React.useState(false);
 
   const activeModule = modules.find((m) => m.id === activeModId) ?? modules[0];
   const moduleEvidences = evidences.filter((e) => e.moduleId === activeModule?.id);
@@ -178,7 +235,9 @@ export function VentureWorkspaceClient({
       setEvTitle("");
       setEvContent("");
       setEvAttachment(null);
-      toast.success(`Auditoría completada: ${VERDICT_META[data.evidence.aiVerdict]?.label ?? "Evaluada"} (${data.evidence.aiScore}/100)`);
+      toast.success(
+        `Auditoría completada: ${VERDICT_META[data.evidence.aiVerdict]?.label ?? "Evaluada"} (${data.evidence.aiScore}/100)`,
+      );
       router.refresh();
     } catch {
       toast.error("Error auditando evidencia.");
@@ -199,7 +258,7 @@ export function VentureWorkspaceClient({
       const data = (await res.json()) as { module: VentureModuleDTO };
       setModules((prev) => [...prev, data.module]);
       setActiveModId(data.module.id);
-      toast.success("¡Nuevo ciclo de Evolución Perpetua iniciado!");
+      toast.success("Nuevo ciclo de evolución continua creado.");
     } catch {
       toast.error("Error iniciando ciclo.");
     } finally {
@@ -207,26 +266,30 @@ export function VentureWorkspaceClient({
     }
   };
 
-  const saveMetrics = async () => {
+  const saveCustomMetrics = async () => {
+    setSavingMetrics(true);
     try {
-      await fetch(`/api/ventures/${venture.id}`, {
+      const res = await fetch(`/api/ventures/${venture.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "update_metrics", metrics }),
+        body: JSON.stringify({ action: "update_custom_metrics", customMetrics }),
       });
-      toast.success("Métricas actualizadas.");
+      if (!res.ok) throw new Error();
+      toast.success("Métricas del proyecto guardadas.");
     } catch {
       toast.error("Error guardando métricas.");
+    } finally {
+      setSavingMetrics(false);
     }
   };
 
   return (
     <Tabs defaultValue="modules" className="space-y-6">
-      <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/50 p-1">
+      <TabsList className="flex h-auto flex-wrap gap-1 bg-muted/50 p-1">
         <TabsTrigger value="modules">Módulos y Evidencias ({modules.length})</TabsTrigger>
         <TabsTrigger value="tracks">3 Rutas Multi-Escenario</TabsTrigger>
-        <TabsTrigger value="canvas">Lean Canvas</TabsTrigger>
-        <TabsTrigger value="metrics">Métricas</TabsTrigger>
+        <TabsTrigger value="canvas">Canvas Estratégico</TabsTrigger>
+        <TabsTrigger value="metrics">Métricas ({bp.shortLabel})</TabsTrigger>
       </TabsList>
 
       {/* MODULES & AUDIT */}
@@ -245,28 +308,37 @@ export function VentureWorkspaceClient({
               )}
             >
               <CheckCircle2
-                className={cn("mt-0.5 h-4 w-4 shrink-0", m.status === "completed" ? "text-emerald-400" : "text-muted-foreground/40")}
+                className={cn(
+                  "mt-0.5 h-4 w-4 shrink-0",
+                  m.status === "completed" ? "text-emerald-400" : "text-muted-foreground/40",
+                )}
               />
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-foreground leading-snug">{m.title}</p>
+                <p className="text-xs font-semibold leading-snug text-foreground">{m.title}</p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {m.estimatedHours} h · {m.isEvolutionCycle ? "Evolución Perpetua" : `Ciclo ${m.cycleNumber}`}
+                  {m.estimatedHours} h · {m.isEvolutionCycle ? "Evolución Continua" : `Ciclo ${m.cycleNumber}`}
                 </p>
               </div>
             </button>
           ))}
 
-          <Button type="button" variant="outline" className="w-full gap-1.5 mt-3" onClick={launchEvolution} disabled={evolving}>
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3 w-full gap-1.5"
+            onClick={launchEvolution}
+            disabled={evolving}
+          >
             {evolving ? <Loader2 className="h-4 w-4 animate-spin" /> : <InfinityIcon className="h-4 w-4 text-sky-400" />}
-            Nuevo ciclo de Evolución Perpetua
+            Nuevo ciclo de Evolución Continua
           </Button>
         </div>
 
         {activeModule ? (
           <div className="space-y-6 lg:col-span-8">
             <div className="rounded-2xl border border-border bg-card p-6">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xl font-bold">{activeModule.title}</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-xl font-bold">{activeModule.title}</h2>
                 <Badge variant="outline">{activeModule.estimatedHours} h estimadas</Badge>
               </div>
               <p className="mt-1.5 text-sm text-muted-foreground">{activeModule.objective}</p>
@@ -282,7 +354,7 @@ export function VentureWorkspaceClient({
                       onCheckedChange={(v) => toggleStep(activeModule.id, step.id, Boolean(v))}
                       className="mt-0.5"
                     />
-                    <span className={cn(step.done && "line-through text-muted-foreground")}>{step.label}</span>
+                    <span className={cn(step.done && "text-muted-foreground line-through")}>{step.label}</span>
                   </label>
                 ))}
               </div>
@@ -292,7 +364,7 @@ export function VentureWorkspaceClient({
             <form onSubmit={submitEvidence} className="space-y-4 rounded-2xl border border-primary/30 bg-card p-6">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-sky-400" />
-                <h3 className="text-base font-bold">Auditoría Crítica de Evidencias</h3>
+                <h3 className="font-display text-base font-bold">Auditoría Crítica de Evidencias</h3>
               </div>
               <p className="text-xs text-muted-foreground">{activeModule.deliverablePrompt}</p>
 
@@ -303,8 +375,9 @@ export function VentureWorkspaceClient({
                     required
                     value={evTitle}
                     onChange={(e) => setEvTitle(e.target.value)}
-                    placeholder="Ej: 6 entrevistas con comercios locales"
+                    placeholder={placeholders.title}
                     className="mt-1"
+                    data-testid="venture-evidence-title"
                   />
                 </div>
                 <div>
@@ -316,27 +389,32 @@ export function VentureWorkspaceClient({
                   >
                     <option value="text">Texto / Notas</option>
                     <option value="screenshot">Captura / Foto</option>
-                    <option value="link">Enlace / Demo</option>
-                    <option value="metrics">Métricas / Ventas</option>
+                    <option value="link">Enlace / Publicación</option>
+                    <option value="metrics">Métricas / Resultados</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <Label>Detalle, citas textuales o métricas</Label>
+                <Label>Detalle, resultados o métricas observadas</Label>
                 <Textarea
                   required
                   rows={4}
                   value={evContent}
                   onChange={(e) => setEvContent(e.target.value)}
-                  placeholder="Pegá los resultados reales, frases de clientes, objeciones o números..."
+                  placeholder={placeholders.content}
                   className="mt-1"
+                  data-testid="venture-evidence-content"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium hover:border-primary/50">
-                  {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5 text-primary" />}
+                  {uploading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5 text-primary" />
+                  )}
                   {evAttachment ? "Captura adjuntada ✓" : "Subir foto / captura"}
                   <input
                     type="file"
@@ -349,7 +427,11 @@ export function VentureWorkspaceClient({
                   />
                 </label>
                 <Button type="submit" disabled={auditing}>
-                  {auditing ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-1.5 h-4 w-4" />}
+                  {auditing ? (
+                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="mr-1.5 h-4 w-4" />
+                  )}
                   Auditar evidencia con IA
                 </Button>
               </div>
@@ -360,7 +442,7 @@ export function VentureWorkspaceClient({
                 {moduleEvidences.map((ev) => {
                   const meta = VERDICT_META[ev.aiVerdict] ?? VERDICT_META.iterate;
                   return (
-                    <div key={ev.id} className="rounded-2xl border border-border bg-card p-5 space-y-3">
+                    <div key={ev.id} className="space-y-3 rounded-2xl border border-border bg-card p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="font-bold text-foreground">{ev.title}</h4>
                         <Badge variant="outline" className={meta.style}>
@@ -398,7 +480,7 @@ export function VentureWorkspaceClient({
               )}
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold">{sc.name}</h3>
+                <h3 className="font-display text-lg font-bold">{sc.name}</h3>
                 <Badge variant="outline">{sc.riskLevel}</Badge>
               </div>
               <p className="mt-2 font-mono text-xl font-bold text-sky-400">{sc.initialBudget}</p>
@@ -412,7 +494,7 @@ export function VentureWorkspaceClient({
                 ))}
               </ul>
               <p className="mt-4 text-xs">
-                <strong className="text-foreground">Canal inicial:</strong> {sc.firstRevenueChannel}
+                <strong className="text-foreground">Canal principal:</strong> {sc.firstRevenueChannel}
               </p>
               <div className="mt-auto pt-5">
                 <Button
@@ -429,58 +511,63 @@ export function VentureWorkspaceClient({
         })}
       </TabsContent>
 
-      {/* INTERACTIVE 9-BLOCK LEAN CANVAS */}
+      {/* DOMAIN-ADAPTED 9-BLOCK STRATEGIC CANVAS */}
       <TabsContent value="canvas" className="rounded-2xl border border-border bg-card p-6">
         <div className="mb-4">
-          <h2 className="text-lg font-bold">Lean Canvas — {venture.name}</h2>
-          <p className="text-xs text-muted-foreground">Estructura viva basada en Strategyzer &amp; Ash Maurya.</p>
+          <h2 className="font-display text-lg font-bold">
+            Canvas Estratégico ({bp.shortLabel}) — {venture.name}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Bloques adaptados al vocabulario y dinámica real de: {bp.label}.
+          </p>
         </div>
         <div className="grid gap-3 md:grid-cols-3">
-          {[
-            ["Problema", venture.leanCanvas.problem],
-            ["Solución", venture.leanCanvas.solution],
-            ["Propuesta de Valor Única", venture.leanCanvas.uniqueValueProp],
-            ["Segmentos de Clientes", venture.leanCanvas.customerSegments],
-            ["Canales", venture.leanCanvas.channels],
-            ["Ventaja Injusta", venture.leanCanvas.unfairAdvantage],
-            ["Métricas Clave", venture.leanCanvas.keyMetrics],
-            ["Estructura de Costos", venture.leanCanvas.costStructure],
-            ["Flujos de Ingresos", venture.leanCanvas.revenueStreams],
-          ].map(([label, val]) => (
-            <div key={label} className="rounded-xl border border-border/80 bg-background/50 p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-sky-400">{label}</p>
-              <p className="mt-2 text-xs leading-5 text-foreground/90">{val}</p>
-            </div>
-          ))}
+          {CANVAS_KEYS.map((key) => {
+            const label = venture.canvasLabels?.[key] ?? bp.canvasLabels[key];
+            const val = venture.leanCanvas[key];
+            return (
+              <div key={key} className="rounded-xl border border-border/80 bg-background/50 p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-sky-400">{label}</p>
+                <p className="mt-2 text-xs leading-5 text-foreground/90">{val}</p>
+              </div>
+            );
+          })}
         </div>
       </TabsContent>
 
-      {/* METRICS */}
-      <TabsContent value="metrics" className="rounded-2xl border border-border bg-card p-6 space-y-5">
-        <h2 className="text-lg font-bold">Métricas del emprendimiento</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {(
-            [
-              ["interviewsDone", "Entrevistas"],
-              ["leadsCollected", "Leads"],
-              ["payingCustomers", "Clientes pagos"],
-              ["monthlyRevenueUsd", "Ingresos/mes (USD)"],
-              ["monthlyCostsUsd", "Costos/mes (USD)"],
-            ] as const
-          ).map(([key, label]) => (
-            <div key={key}>
-              <Label className="text-xs text-muted-foreground">{label}</Label>
+      {/* DOMAIN-ADAPTED KPIs */}
+      <TabsContent value="metrics" className="space-y-5 rounded-2xl border border-border bg-card p-6">
+        <div>
+          <h2 className="font-display text-lg font-bold">Indicadores clave — {bp.shortLabel}</h2>
+          <p className="text-xs text-muted-foreground">
+            Métricas específicas definidas para evaluar tracción real en {venture.name}.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {customMetrics.map((m, idx) => (
+            <div key={m.key} className="rounded-xl border border-border/70 bg-background/40 p-3.5">
+              <Label className="text-xs text-muted-foreground">
+                {m.label}
+                {m.unit ? <span className="ml-1 font-mono text-[10px] text-sky-400">({m.unit})</span> : null}
+              </Label>
               <Input
                 type="number"
                 min={0}
-                value={metrics[key]}
-                onChange={(e) => setMetrics({ ...metrics, [key]: Number(e.target.value) })}
-                className="mt-1 font-mono"
+                step="any"
+                value={m.value}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setCustomMetrics((prev) =>
+                    prev.map((item, i) => (i === idx ? { ...item, value: Number.isFinite(val) ? val : 0 } : item)),
+                  );
+                }}
+                className="mt-1.5 font-mono"
               />
             </div>
           ))}
         </div>
-        <Button type="button" onClick={saveMetrics}>
+        <Button type="button" onClick={saveCustomMetrics} disabled={savingMetrics}>
+          {savingMetrics ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
           Guardar métricas
         </Button>
       </TabsContent>

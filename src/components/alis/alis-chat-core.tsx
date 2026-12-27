@@ -127,7 +127,7 @@ export function AlisChatCore({
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             </div>
             <p className="text-[11px] text-muted-foreground">
-              {contextTitle ? `Contexto: ${contextTitle}` : "Mentora dulce & profesional · Modo Anti-Spoiler"}
+              {contextTitle ? `Contexto: ${contextTitle}` : "Asistente Técnico Socrático · Guía Paso a Paso"}
             </p>
           </div>
         </div>
@@ -158,8 +158,8 @@ export function AlisChatCore({
           <div className="max-w-[88%] rounded-2xl rounded-tl-sm border border-border/60 bg-secondary/40 px-3.5 py-2.5 text-sm leading-6 text-foreground/90">
             {welcomeMessage ??
               (contextTitle
-                ? `¡Hola! Soy Alis 💙 Estoy acá con vos viendo **${contextTitle}**. Preguntame cualquier duda, pedime una pista paso a paso o guardá tus ideas en tu cuaderno.`
-                : "¡Hola! Soy Alis 💙 Tu mentora en TobIA's Core. Puedo ayudarte con el bootcamp, tus emprendimientos o consultas en tiempo real como el clima actual en Montevideo.")}
+                ? `Hola. Soy Alis, asistente técnico en modo socrático sobre **${contextTitle}**. Podés consultar conceptos, pedir una pista progresiva o guardar notas estructuradas en tu cuaderno.`
+                : "Hola. Soy Alis, asistente técnico de TobIA's Core. Puedo asistirte con el plan de estudios, tus proyectos de emprendimiento o consultas actualizadas de documentación.")}
           </div>
         </div>
 

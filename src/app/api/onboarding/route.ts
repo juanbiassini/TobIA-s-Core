@@ -35,24 +35,29 @@ export async function POST(req: Request) {
     })
     .where(eq(user.id, session.user.id));
 
+  const isExperienced = /semi-senior|senior|transici/i.test(d.experienceLevel);
+  const initialHeadline = isExperienced
+    ? `${d.targetRole} Engineer en Transición`
+    : `Desarrollador/a ${d.targetRole} en Formación`;
+
   await db
     .insert(userProfile)
     .values({
       userId: session.user.id,
       alias: d.alias,
-      headline: `${d.targetRole} & Applied AI Engineer`,
+      headline: initialHeadline,
       targetRole: d.targetRole,
       experienceLevel: d.experienceLevel,
       weeklyHours: d.weeklyHours,
       country: d.country,
-      bio: `En formación activa hacia ${d.targetRole} en TobIA's Core (${d.weeklyHours} h/semana).`,
+      bio: `En formación activa hacia ${d.targetRole} con plan de ${d.weeklyHours} h/semana en TobIA's Core (${d.experienceLevel}).`,
       isPortfolioPublic: true,
       cvData: {
         fullName: session.user.name || d.alias,
-        headline: `${d.targetRole} & Applied AI Engineer`,
+        headline: initialHeadline,
         email: session.user.email,
         location: d.country,
-        summary: `Desarrollador/a orientado/a a ${d.targetRole}, aplicando TypeScript estricto, arquitectura modular, PostgreSQL e ingeniería de IA aplicada.`,
+        summary: `Perfil orientado a ${d.targetRole} (${d.experienceLevel}), cursando currículo técnico en TypeScript estricto, React 19, Next.js, PostgreSQL e ingeniería de IA aplicada.`,
         skills: ["TypeScript", "React 19", "Next.js", "Tailwind CSS", "PostgreSQL", "Git"],
         experience: [],
         education: [
@@ -65,6 +70,7 @@ export async function POST(req: Request) {
         ],
         languages: ["Español (Nativo)"],
         certifications: [],
+        showPhotoInPdf: true,
       },
     })
     .onConflictDoUpdate({
@@ -78,7 +84,7 @@ export async function POST(req: Request) {
       },
     });
 
-  // Seed Day-0 Bootcamp projects into user's project board idempotently
+  // Seed Day-0 Bootcamp projects into user's project board idempotently (pending & not falsely featured in public portfolio)
   const catalog = await db.select().from(bootcampProject);
   for (const item of catalog) {
     await db
@@ -93,7 +99,7 @@ export async function POST(req: Request) {
         description: item.businessProblem,
         status: "pending",
         isExternal: false,
-        featuredInPortfolio: true,
+        featuredInPortfolio: false,
         stack: item.stack,
         prdMarkdown: item.samplePrd,
         architectureSummary: item.sampleArchitectureNotes,

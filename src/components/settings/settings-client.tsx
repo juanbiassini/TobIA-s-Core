@@ -24,6 +24,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { authClient } from "@/lib/auth-client";
+import { CopyPortfolioButton } from "@/components/common/copy-portfolio-button";
 
 interface SettingsProps {
   initialUser: {
@@ -88,9 +89,11 @@ export function SettingsClient({
 
   const resizeAvatarIfPossible = async (file: File): Promise<File> => {
     if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+    // Preserve crisp PNGs <= 1.5MB directly for @react-pdf/renderer compatibility
+    if (file.type === "image/png" && file.size <= 1_500_000) return file;
     try {
       const bitmap = await createImageBitmap(file);
-      const maxDim = 320;
+      const maxDim = 800;
       const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
       const width = Math.max(1, Math.round(bitmap.width * scale));
       const height = Math.max(1, Math.round(bitmap.height * scale));
@@ -101,14 +104,11 @@ export function SettingsClient({
       if (!ctx) return file;
       ctx.drawImage(bitmap, 0, 0, width, height);
       bitmap.close();
-      const targetType = "image/webp";
-      const blob =
-        (await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, targetType, 0.85))) ??
-        (await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85)));
+      // Encode as high-quality JPEG (WebP is not supported by @react-pdf/renderer)
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
       if (!blob) return file;
-      const ext = blob.type === "image/webp" ? ".webp" : ".jpg";
       const baseName = file.name.replace(/\.[^.]+$/, "") || "avatar";
-      return new File([blob], `${baseName}${ext}`, { type: blob.type });
+      return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
     } catch {
       return file;
     }
@@ -302,7 +302,7 @@ export function SettingsClient({
               Subir foto de perfil
               <input
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept="image/png,image/jpeg"
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -310,7 +310,9 @@ export function SettingsClient({
                 }}
               />
             </label>
-            <p className="text-[11px] text-muted-foreground">PNG, JPG o WEBP. Se muestra en tu portafolio público.</p>
+            <p className="text-[11px] text-muted-foreground">
+              PNG o JPG en alta calidad (hasta 800 px). Se utiliza tanto en tu portafolio público como en tu CV PDF.
+            </p>
           </div>
         </div>
 
@@ -379,12 +381,17 @@ export function SettingsClient({
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl border border-border bg-background/50 p-4">
+        <div className="flex flex-col gap-3 rounded-xl border border-border bg-background/50 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-medium">Portafolio Público visible</p>
-            <p className="text-xs text-muted-foreground">Permite compartir tu enlace /p/{username || "tu-usuario"} con reclutadores.</p>
+            <p className="text-xs text-muted-foreground">
+              Permite compartir tu enlace /p/{username || "tu-usuario"} para abrirlo sin iniciar sesión.
+            </p>
           </div>
-          <Switch checked={isPublic} onCheckedChange={setIsPublic} />
+          <div className="flex items-center gap-3">
+            {username ? <CopyPortfolioButton username={username} testId="settings-copy-portfolio" /> : null}
+            <Switch checked={isPublic} onCheckedChange={setIsPublic} />
+          </div>
         </div>
 
         <Button type="button" onClick={handleSaveProfile} disabled={savingProfile}>

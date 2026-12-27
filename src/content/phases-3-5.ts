@@ -292,8 +292,10 @@ export const LESSONS_3_5: SeedLesson[] = [
     estimatedMinutes: 95,
     difficulty: "Avanzado",
     technologies: ["Node.js", "NestJS", "Fastify", "TypeScript", "Zod"],
-    infographicUrl: null,
-    contentMarkdown: `## 1. Por qué empezar con un Monolito Modular (y no con microservicios)
+    infographicUrl: "/images/infographics/modular-monolith.jpg",
+    contentMarkdown: `
+> [!IMPORTANT] Un monolito modular con fronteras claras ==escala con menor complejidad operativa== que microservicios prematuros en equipos pequeños o medianos.
+## 1. Por qué empezar con un Monolito Modular (y no con microservicios)
 
 En equipos de 2 a 30 ingenieros, dividir un producto nuevo en 8 microservicios introduce latencia de red, consistencia eventual accidental, despliegues coordinados y depuración distribuida sin aportar beneficio de escalado independiente. Un **monolito modular** ejecuta todo en un único proceso desplegable, pero impone **fronteras lógicas estrictas entre contextos acotados (Bounded Contexts)**.
 
@@ -452,7 +454,9 @@ export class FinalizeOrderUseCase {
     difficulty: "Avanzado",
     technologies: ["PostgreSQL", "Drizzle", "Prisma", "SQL"],
     infographicUrl: "/images/infographics/sql-pgvector-index.jpg",
-    contentMarkdown: `## 1. Anatomía de ejecución y lectura de EXPLAIN (ANALYZE, BUFFERS)
+    contentMarkdown: `
+> [!WARNING] Verificá tus consultas críticas con ==EXPLAIN ANALYZE== y blindá operaciones concurrentes con transacciones ACID o constraints UNIQUE.
+## 1. Anatomía de ejecución y lectura de EXPLAIN (ANALYZE, BUFFERS)
 
 Una consulta lenta casi nunca se resuelve "agregando más RAM al servidor"; se resuelve leyendo el plan de ejecución real. Siempre ejecuta en entornos de staging o con copias anonimizadas:
 
@@ -618,8 +622,10 @@ export async function debitWalletSafely(
     estimatedMinutes: 100,
     difficulty: "Producción",
     technologies: ["Node.js", "NestJS", "OAuth 2.1", "OIDC", "OWASP"],
-    infographicUrl: null,
-    contentMarkdown: `## 1. Autenticación Moderna: OAuth 2.1, OIDC y Manejo Seguro de Tokens
+    infographicUrl: "/images/infographics/oauth-rbac-security.jpg",
+    contentMarkdown: `
+> [!CAUTION] Para mitigar IDOR, ==derivá siempre el userId y los permisos desde la sesión del servidor==; nunca confíes en identificadores enviados por el cliente.
+## 1. Autenticación Moderna: OAuth 2.1, OIDC y Manejo Seguro de Tokens
 
 **Autenticación (AuthN)** responde *quién eres*; **Autorización (AuthZ)** responde *qué puedes hacer sobre qué recurso*. Confundir ambas es la raíz de la vulnerabilidad #1 de OWASP API Security (**Broken Object Level Authorization — BOLA / IDOR**).
 
@@ -773,8 +779,10 @@ export async function assertSafeOutboundUrl(rawUrl: string): Promise<URL> {
     estimatedMinutes: 100,
     difficulty: "Avanzado",
     technologies: ["Python", "Gemini", "OpenAI", "Anthropic", "Vercel AI SDK"],
-    infographicUrl: null,
-    contentMarkdown: `## 1. De prompts frágiles a contratos deterministas (Structured Outputs)
+    infographicUrl: "/images/infographics/llm-tool-calling.jpg",
+    contentMarkdown: `
+> [!TIP] Combiná streaming SSE con ==salidas estructuradas validadas por Zod== y fallback determinístico para mantener respuestas confiables en producción.
+## 1. De prompts frágiles a contratos deterministas (Structured Outputs)
 
 El mayor anti-patrón al integrar un LLM en un backend es pedirle *"devuélveme un JSON con..."* y rezar para que \`JSON.parse()\` no falle con bloques Markdown \`\`\`json o campos faltantes. En producción utilizamos **Structured Outputs (Constrained Decoding)** respaldados por JSON Schema:
 - En **TypeScript (Vercel AI SDK)**: \`generateText\` / \`streamText\` con \`Output.object({ schema: zodSchema })\` o \`generateObject\` garantiza que el modelo respete exactamente los tipos, enums y campos requeridos.
@@ -907,7 +915,9 @@ def triage_ticket(raw_ticket_text: str) -> TriagedTicket:
     difficulty: "Producción",
     technologies: ["PostgreSQL", "pgvector", "Python", "Gemini", "OpenAI"],
     infographicUrl: "/images/infographics/rag-agent-pipeline.jpg",
-    contentMarkdown: `## 1. Por qué falla el RAG ingenuo ("chunking fijo + coseno puro")
+    contentMarkdown: `
+> [!IMPORTANT] Un sistema RAG confiable exige ==recuperación híbrida, trazabilidad de citas y evaluación de groundedness== sobre documentos reales.
+## 1. Por qué falla el RAG ingenuo ("chunking fijo + coseno puro")
 
 El tutorial clásico que divide PDFs cada 500 caracteres y hace un \`ORDER BY embedding <=> $query LIMIT 5\` fracasa en producción por tres razones claras:
 1. **Ceguera léxica**: los embeddings densos son buenos para semántica ("fallo de pago" ≈ "error en tarjeta"), pero pésimos para **identificadores exactos** como códigos de error \`ERR_PG_40001\`, SKUs, cláusulas \`Art. 14.2\` o nombres propios.
@@ -932,7 +942,7 @@ El pipeline óptimo dentro de una sola query SQL ejecuta:
    \`score = 1 / (60 + rank_vector) + 1 / (60 + rank_fts)\`
 4. **Reranking opcional**: sobre los top 15 fusionados, un modelo *Cross-Encoder* o LLM ligero reordena los 5 fragmentos definitivos antes de inyectarlos en el prompt.
 
-> Nota importante de pgvector: si filtras por \`organization_id\` dentro de una tabla masiva con índice HNSW, asegúrate de usar pgvector >= 0.8.0 con \`hnsw.iterative_scan = relaxed_order\` (o particionar/filtrar adecuadamente) para evitar que el filtro post-HNSW devuelva menos resultados de los solicitados.
+> [!NOTE] Nota importante de pgvector: si filtras por \`organization_id\` dentro de una tabla masiva con índice HNSW, asegúrate de usar pgvector >= 0.8.0 con \`hnsw.iterative_scan = relaxed_order\` (o particionar/filtrar adecuadamente) para evitar que el filtro post-HNSW devuelva menos resultados de los solicitados.
 
 ## 4. Evaluación Cuantitativa: No optimices a ciegas
 
@@ -1037,8 +1047,10 @@ LIMIT 6;`,
     estimatedMinutes: 105,
     difficulty: "Producción",
     technologies: ["Gemini", "Anthropic", "OpenAI", "TypeScript", "Python"],
-    infographicUrl: null,
-    contentMarkdown: `## 1. Workflows vs Agentes Autónomos: el principio de mínima autonomía
+    infographicUrl: "/images/infographics/agent-orchestration-audit.jpg",
+    contentMarkdown: `
+> [!WARNING] Todo flujo agéntico en producción requiere ==límites de iteración, registro de costos y revisión humana== antes de ejecutar acciones destructivas.
+## 1. Workflows vs Agentes Autónomos: el principio de mínima autonomía
 
 Un error frecuente en ingeniería de IA es lanzar un agente autónomo abierto con 15 herramientas cuando el problema se resuelve mejor con un **workflow determinista de pasos fijos + llamadas LLM acotadas**.
 - **Usa Workflows (Routing, Parallelization, Evaluator-Optimizer)** cuando el grafo de decisión es conocido de antemano: obtienes latencia predecible, menor costo y pruebas unitarias directas.
@@ -1191,7 +1203,9 @@ export function quickStaticAudit(sourceCode: string): AuditFinding[] {
     difficulty: "Producción",
     technologies: ["Docker", "GitHub Actions", "PostgreSQL", "Node.js"],
     infographicUrl: "/images/infographics/docker-cicd-flow.jpg",
-    contentMarkdown: `## 1. Anatomía de un Dockerfile Multi-Stage de Producción
+    contentMarkdown: `
+> [!TIP] Ejecutá tus contenedores con ==usuario no-root y compilación multi-stage== para reducir la superficie de ataque y el tamaño final de imagen.
+## 1. Anatomía de un Dockerfile Multi-Stage de Producción
 
 Un \`Dockerfile\` ingenuo con \`FROM node:22\` y \`COPY . .\` produce imágenes de más de 1.2 GB repletas de compiladores, código fuente TypeScript, \`devDependencies\` y permisos \`root\`. Eso ralentiza despliegues y multiplica la superficie CVE.
 
@@ -1325,8 +1339,10 @@ jobs:
     estimatedMinutes: 105,
     difficulty: "Producción",
     technologies: ["AWS", "Cloudflare", "Vercel", "Docker"],
-    infographicUrl: null,
-    contentMarkdown: `## 1. Topología Cloud Pragmática: Vercel + Cloudflare + AWS
+    infographicUrl: "/images/infographics/cloud-edge-observability.jpg",
+    contentMarkdown: `
+> [!IMPORTANT] Configurá alertas sobre ==latencia p95, tasa de errores 5xx y expiración de secretos== con trazabilidad OpenTelemetry desde el primer despliegue.
+## 1. Topología Cloud Pragmática: Vercel + Cloudflare + AWS
 
 No necesitas elegir un único proveedor para todo ni montar Kubernetes desde el día uno. Una arquitectura moderna pragmática ubica cada carga donde mejor rinde:
 - **Edge & CDN (Cloudflare)**: DNS, WAF, mitigación DDoS, Workers ligeros para reescrituras o rate-limiting en el borde y **Cloudflare R2** para almacenamiento de objetos S3-compatible **sin costos de egress**.

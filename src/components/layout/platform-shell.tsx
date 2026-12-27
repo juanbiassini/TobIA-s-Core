@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BookMarked,
   BookOpen,
+  CalendarRange,
+  ChevronRight,
   Code2,
   ExternalLink,
   FileText,
@@ -18,16 +20,30 @@ import {
   Mic,
   NotebookPen,
   Rocket,
+  Search,
   Settings,
   ShieldAlert,
   X,
 } from "lucide-react";
 import { AlisFloatingWidget } from "@/components/alis/alis-floating-widget";
 import { PhoenixLogo } from "@/components/brand/phoenix-logo";
+import { CopyPortfolioButton } from "@/components/common/copy-portfolio-button";
 import { ThemeToggle } from "@/components/common/theme-toggle";
+import { StreakBadge } from "@/components/layout/streak-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Command,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from "@/components/ui/command";
 import { authClient } from "@/lib/auth-client";
+import type { StreakState } from "@/lib/streak";
 import { cn } from "@/lib/utils";
 
 interface PlatformShellProps {
@@ -38,7 +54,9 @@ interface PlatformShellProps {
     image: string | null;
     alias: string;
     targetRole: string;
+    weeklyHours: number;
   };
+  streak: StreakState;
   children: React.ReactNode;
 }
 
@@ -46,25 +64,25 @@ const NAV_GROUPS = [
   {
     title: "Principal",
     items: [
-      { href: "/dashboard", label: "Command Center", icon: LayoutDashboard },
-      { href: "/notes", label: "Cuaderno de Notas", icon: NotebookPen },
+      { href: "/dashboard", label: "Panel General", icon: LayoutDashboard },
+      { href: "/notes", label: "Cuaderno Técnico", icon: NotebookPen },
     ],
   },
   {
     title: "Bootcamp 2027",
     items: [
-      { href: "/bootcamp", label: "Temario y Fases", icon: GraduationCap },
+      { href: "/bootcamp", label: "Plan Semanal y Fases", icon: GraduationCap },
       { href: "/bootcamp/skill-tree", label: "Skill Tree", icon: GitBranch },
       { href: "/bootcamp/projects", label: "Fábrica de Proyectos", icon: FolderGit2 },
       { href: "/bootcamp/lab", label: "Lab & Code Review", icon: Code2 },
       { href: "/bootcamp/accelerator", label: "AI Accelerator", icon: ShieldAlert },
       { href: "/bootcamp/docs", label: "Docs RAG & Deltas", icon: BookMarked },
-      { href: "/bootcamp/interviews", label: "Entrevistas IA", icon: Mic },
-      { href: "/bootcamp/cv", label: "CV ATS (PDF)", icon: FileText },
+      { href: "/bootcamp/interviews", label: "Entrevistas Técnicas", icon: Mic },
+      { href: "/bootcamp/cv", label: "CV ATS (1 Página)", icon: FileText },
     ],
   },
   {
-    title: "Crecimiento",
+    title: "Proyectos & Cuenta",
     items: [
       { href: "/ventures", label: "Venture Builder", icon: Rocket },
       { href: "/program", label: "Programa Público", icon: BookOpen },
@@ -73,10 +91,58 @@ const NAV_GROUPS = [
   },
 ];
 
-export function PlatformShell({ user, children }: PlatformShellProps) {
+const ROUTE_LABELS: Record<string, string> = {
+  dashboard: "Panel General",
+  bootcamp: "Plan Semanal",
+  lessons: "Lección",
+  exams: "Evaluación",
+  "skill-tree": "Skill Tree",
+  projects: "Proyectos",
+  lab: "Laboratorio",
+  accelerator: "AI Accelerator",
+  docs: "Documentación RAG",
+  interviews: "Entrevistas",
+  cv: "CV ATS",
+  ventures: "Venture Builder",
+  notes: "Cuaderno",
+  settings: "Perfil y Seguridad",
+};
+
+function getBreadcrumbs(pathname: string): Array<{ label: string; href: string }> {
+  const parts = pathname.split("/").filter(Boolean);
+  const crumbs: Array<{ label: string; href: string }> = [];
+  let acc = "";
+  for (const part of parts) {
+    acc += `/${part}`;
+    const label =
+      ROUTE_LABELS[part] ??
+      part
+        .replace(/-/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+        .slice(0, 28);
+    crumbs.push({ label, href: acc });
+  }
+  return crumbs.slice(0, 3);
+}
+
+export function PlatformShell({ user, streak, children }: PlatformShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [cmdOpen, setCmdOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setCmdOpen((open) => !open);
+      }
+    };
+    document.addEventListener("keydown", down);
+    return () => document.removeEventListener("keydown", down);
+  }, []);
+
+  const breadcrumbs = React.useMemo(() => getBreadcrumbs(pathname), [pathname]);
 
   const initials = (user.alias || user.name || "TC")
     .split(/\s+/)
@@ -91,6 +157,11 @@ export function PlatformShell({ user, children }: PlatformShellProps) {
     router.refresh();
   };
 
+  const navigateFromCmd = (href: string) => {
+    setCmdOpen(false);
+    router.push(href);
+  };
+
   const renderNav = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center border-b border-sidebar-border px-4">
@@ -102,7 +173,7 @@ export function PlatformShell({ user, children }: PlatformShellProps) {
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {NAV_GROUPS.map((group) => (
           <div key={group.title}>
-            <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {group.title}
             </p>
             <div className="space-y-0.5">
@@ -118,9 +189,9 @@ export function PlatformShell({ user, children }: PlatformShellProps) {
                     href={item.href}
                     onClick={onNavigate}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+                      "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors",
                       active
-                        ? "bg-primary/15 text-primary"
+                        ? "bg-primary/14 text-primary ring-1 ring-primary/25"
                         : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                     )}
                   >
@@ -134,22 +205,44 @@ export function PlatformShell({ user, children }: PlatformShellProps) {
         ))}
       </nav>
 
-      <div className="border-t border-sidebar-border p-3 space-y-2">
+      <div className="space-y-2 border-t border-sidebar-border p-3">
+        <Link
+          href="/bootcamp"
+          onClick={onNavigate}
+          className="flex items-center justify-between rounded-lg border border-sky-500/25 bg-sky-500/8 px-3 py-2 text-[11px] font-medium text-sky-400 transition-colors hover:bg-sky-500/15"
+        >
+          <span className="flex items-center gap-1.5">
+            <CalendarRange className="h-3.5 w-3.5" />
+            Plan activo
+          </span>
+          <span className="font-mono font-bold tabular-nums">{user.weeklyHours} h/sem</span>
+        </Link>
+
         {user.username ? (
-          <Link
-            href={`/p/${user.username}`}
-            target="_blank"
-            onClick={onNavigate}
-            className="flex items-center justify-between rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs font-medium text-foreground transition-colors hover:border-primary/50"
-          >
-            <span className="truncate">Ver mi Portafolio</span>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-primary" />
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <Link
+              href={`/p/${user.username}`}
+              target="_blank"
+              onClick={onNavigate}
+              className="flex flex-1 items-center justify-between rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs font-medium text-foreground transition-colors hover:border-primary/50"
+            >
+              <span className="truncate">Portafolio público</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-primary" />
+            </Link>
+            <CopyPortfolioButton
+              username={user.username}
+              showIconOnly
+              size="icon"
+              variant="outline"
+              className="h-[34px] w-[34px] shrink-0"
+              testId="sidebar-copy-portfolio"
+            />
+          </div>
         ) : null}
 
         <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
           <Avatar className="h-8 w-8 border border-border">
-            <AvatarImage src={user.image ?? undefined} alt={user.name} />
+            <AvatarImage src={user.image ?? undefined} alt={user.name} className="object-cover" />
             <AvatarFallback className="bg-primary/15 text-xs font-bold text-primary">{initials}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
@@ -199,8 +292,8 @@ export function PlatformShell({ user, children }: PlatformShellProps) {
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border/70 bg-background/85 px-4 backdrop-blur-lg lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/70 bg-background/85 px-4 backdrop-blur-lg lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Button
               type="button"
               variant="ghost"
@@ -211,13 +304,60 @@ export function PlatformShell({ user, children }: PlatformShellProps) {
             >
               <Menu className="h-5 w-5" />
             </Button>
-            <span className="text-xs font-medium text-muted-foreground sm:text-sm">
-              Hola, <strong className="text-foreground">{user.alias}</strong>
+
+            {/* Breadcrumbs */}
+            <nav aria-label="Breadcrumb" className="hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
+              {breadcrumbs.map((crumb, idx) => {
+                const isLast = idx === breadcrumbs.length - 1;
+                return (
+                  <React.Fragment key={crumb.href}>
+                    {idx > 0 ? <ChevronRight className="h-3.5 w-3.5 opacity-50" /> : null}
+                    {isLast ? (
+                      <span className="truncate font-semibold text-foreground">{crumb.label}</span>
+                    ) : (
+                      <Link href={crumb.href} className="truncate transition-colors hover:text-foreground">
+                        {crumb.label}
+                      </Link>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </nav>
+
+            <span className="truncate text-xs font-medium text-foreground sm:hidden">
+              {breadcrumbs[breadcrumbs.length - 1]?.label ?? "TobIA's Core"}
             </span>
           </div>
+
           <div className="flex items-center gap-2">
+            {/* Command Palette trigger */}
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              data-testid="command-palette-trigger"
+              className="hidden h-8 items-center gap-2 rounded-lg border border-border/80 bg-muted/40 px-2.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground md:inline-flex"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Buscar sección...</span>
+              <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">
+                Ctrl K
+              </kbd>
+            </button>
+
+            <Link
+              href="/bootcamp"
+              className="hidden h-8 items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 text-[11px] font-semibold text-sky-400 transition-colors hover:bg-sky-500/20 xl:inline-flex"
+              title="Ajustar dedicación semanal"
+            >
+              <CalendarRange className="h-3 w-3" />
+              <span className="font-mono tabular-nums">{user.weeklyHours} h/sem</span>
+            </Link>
+
+            <StreakBadge streak={streak} />
+
             <ThemeToggle />
-            <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
+
+            <Button variant="outline" size="sm" asChild className="hidden h-8 sm:inline-flex">
               <Link href="/bootcamp/cv">
                 <FileText className="mr-1.5 h-3.5 w-3.5" />
                 CV ATS
@@ -230,6 +370,60 @@ export function PlatformShell({ user, children }: PlatformShellProps) {
           <div className="mx-auto max-w-6xl">{children}</div>
         </main>
       </div>
+
+      {/* Command Palette Dialog */}
+      <CommandDialog
+        open={cmdOpen}
+        onOpenChange={setCmdOpen}
+        title="Navegación rápida"
+        description="Buscá secciones, herramientas o acciones del espacio de trabajo."
+      >
+        <Command>
+          <CommandInput placeholder="Ir a lecciones, CV, Venture Builder, ajustes..." />
+          <CommandList>
+            <CommandEmpty>No se encontraron resultados.</CommandEmpty>
+            {NAV_GROUPS.map((group, idx) => (
+              <React.Fragment key={group.title}>
+                {idx > 0 ? <CommandSeparator /> : null}
+                <CommandGroup heading={group.title}>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <CommandItem
+                        key={item.href}
+                        value={item.label}
+                        onSelect={() => navigateFromCmd(item.href)}
+                        className="cursor-pointer gap-2.5"
+                      >
+                        <Icon className="h-4 w-4 text-primary" />
+                        <span>{item.label}</span>
+                      </CommandItem>
+                    );
+                  })}
+                </CommandGroup>
+              </React.Fragment>
+            ))}
+            {user.username ? (
+              <>
+                <CommandSeparator />
+                <CommandGroup heading="Portafolio público">
+                  <CommandItem
+                    value="Abrir mi portafolio publico compartir"
+                    onSelect={() => {
+                      setCmdOpen(false);
+                      window.open(`/p/${user.username}`, "_blank", "noopener,noreferrer");
+                    }}
+                    className="cursor-pointer gap-2.5"
+                  >
+                    <ExternalLink className="h-4 w-4 text-sky-400" />
+                    <span>Abrir portafolio público (/p/{user.username})</span>
+                  </CommandItem>
+                </CommandGroup>
+              </>
+            ) : null}
+          </CommandList>
+        </Command>
+      </CommandDialog>
 
       {/* Omnipresent draggable Alis */}
       <AlisFloatingWidget />

@@ -5,7 +5,7 @@ import { venture } from "@/db/schema";
 import { VenturesListClient } from "@/components/ventures/ventures-list-client";
 import { requireUser } from "@/lib/session";
 
-export const metadata = { title: "Estudio de Emprendimientos — Venture Builder" };
+export const metadata = { title: "Estudio de Emprendimientos — Venture Builder Adaptativo" };
 
 export default async function VenturesPage() {
   const session = await requireUser();
@@ -28,12 +28,15 @@ export default async function VenturesPage() {
         <div className="absolute inset-0 bg-gradient-to-r from-[#0B1120] via-[#0B1120]/85 to-transparent" />
         <div className="absolute inset-0 flex flex-col justify-center p-6 sm:p-8">
           <p className="text-xs font-semibold uppercase tracking-widest text-sky-400">
-            Venture Builder Continuo
+            Venture Builder Adaptativo
           </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">Estudio de Emprendimientos</h1>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-white">
+            Estudio de Emprendimientos
+          </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-slate-300">
-            Basado en Lean Canvas, Strategyzer y YC Startup School: 3 rutas viables ($0, capital bajo y acelerada),
-            ejecución por módulos, auditoría crítica de evidencias y ciclos perpetuos de mejora.
+            Adaptado al sector exacto de tu iniciativa: software SaaS, canal de YouTube o streaming, e-commerce,
+            agencia de servicios, comunidad educativa o negocio físico. Genera 3 escenarios, canvas adaptado, métricas
+            propias y 7 módulos accionables.
           </p>
         </div>
       </div>

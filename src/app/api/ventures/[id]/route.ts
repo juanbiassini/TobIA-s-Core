@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { venture, ventureModule } from "@/db/schema";
+import { getArchetypeBlueprint } from "@/lib/venture-archetypes";
 import { requireApiUser } from "@/lib/session";
 
 const patchSchema = z.discriminatedUnion("action", [
@@ -19,6 +20,19 @@ const patchSchema = z.discriminatedUnion("action", [
       monthlyRevenueUsd: z.number().min(0),
       monthlyCostsUsd: z.number().min(0),
     }),
+  }),
+  z.object({
+    action: z.literal("update_custom_metrics"),
+    customMetrics: z
+      .array(
+        z.object({
+          key: z.string().min(1).max(60),
+          label: z.string().min(1).max(100),
+          unit: z.string().max(30).optional(),
+          value: z.number().min(0),
+        }),
+      )
+      .max(12),
   }),
   z.object({
     action: z.literal("toggle_step"),
@@ -64,6 +78,15 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     return Response.json({ venture: updated });
   }
 
+  if (parsed.data.action === "update_custom_metrics") {
+    const [updated] = await db
+      .update(venture)
+      .set({ customMetrics: parsed.data.customMetrics })
+      .where(eq(venture.id, v.id))
+      .returning();
+    return Response.json({ venture: updated });
+  }
+
   if (parsed.data.action === "toggle_step") {
     const [mod] = await db
       .select()
@@ -73,9 +96,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     if (!mod) return Response.json({ error: "Módulo no encontrado" }, { status: 404 });
 
     const { stepId, done } = parsed.data;
-    const nextSteps = mod.actionSteps.map((s) =>
-      s.id === stepId ? { ...s, done } : s,
-    );
+    const nextSteps = mod.actionSteps.map((s) => (s.id === stepId ? { ...s, done } : s));
     const allDone = nextSteps.length > 0 && nextSteps.every((s) => s.done);
     const anyDone = nextSteps.some((s) => s.done);
 
@@ -91,7 +112,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     return Response.json({ module: updatedMod });
   }
 
-  // Launch Perpetual Evolution Cycle (no final endpoint!)
+  // Launch archetype-specific Perpetual Evolution Cycle
+  const bp = getArchetypeBlueprint(v.archetype);
   const existingMods = await db.select().from(ventureModule).where(eq(ventureModule.ventureId, v.id));
   const maxCycle = existingMods.reduce((m, item) => Math.max(m, item.cycleNumber), 1);
   const maxOrder = existingMods.reduce((m, item) => Math.max(m, item.orderIndex), 0);
@@ -105,16 +127,16 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       orderIndex: maxOrder + 1,
       cycleNumber: nextCycle,
       isEvolutionCycle: true,
-      title: `Evolución Continua — Ciclo #${nextCycle}`,
-      objective: "Re-evaluar el mercado actual, competencia, canales y retención para seguir creciendo año tras año.",
+      title: `Evolución Continua (${bp.shortLabel}) — Ciclo #${nextCycle}`,
+      objective: bp.evolutionObjective,
       estimatedHours: 6,
       status: "in_progress",
-      deliverablePrompt: "Subí métricas recientes, cambios del mercado detectados y tu experimento #1 del nuevo trimestre.",
-      actionSteps: [
-        { id: `evo-${nextCycle}-1`, label: "Auditar métricas de los últimos 90 días (margen, churn, CAC).", done: false },
-        { id: `evo-${nextCycle}-2`, label: "Entrevistar a 3 clientes activos para detectar nuevas oportunidades.", done: false },
-        { id: `evo-${nextCycle}-3`, label: "Lanzar 1 mejora de producto, precio o canal y medir impacto.", done: false },
-      ],
+      deliverablePrompt: bp.evolutionDeliverablePrompt,
+      actionSteps: bp.buildEvolutionSteps(nextCycle).map((label, i) => ({
+        id: `evo-${nextCycle}-${i + 1}`,
+        label,
+        done: false,
+      })),
     })
     .returning();
 

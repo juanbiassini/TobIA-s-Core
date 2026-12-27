@@ -1,20 +1,33 @@
 import { expect, test } from "@playwright/test";
 
-// Valid 1x1 transparent PNG bytes for testing inline/server avatar upload
+// Valid 1x1 transparent PNG bytes for testing high-quality PNG avatar upload + PDF embedding
 const TINY_PNG_BUFFER = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64",
 );
 
-test.describe("TobIA's Core — End-to-End Professional Verification Suite", () => {
+function countPdfPages(buf: Buffer): number {
+  const latin = buf.toString("latin1");
+  const matches = latin.match(/\/Type\s*\/Page\b(?!s)/g);
+  return matches ? matches.length : 0;
+}
+
+test.describe("TobIA's Core — End-to-End Overhaul Verification Suite", () => {
   const uniqueId = Date.now();
   const testEmail = `builder.${uniqueId}@tobiascore-test.com`;
   const testPass = "TobiasCore#2027!";
 
-  test("1. Public routes, Legal pages, PWA assets, Demo Portfolio and 1-Page ATS PDF", async ({ page, request }) => {
+  test("1. Public routes, formal copy/privacy audit, Demo Portfolio and strictly 1-Page ATS PDF", async ({
+    page,
+    request,
+  }) => {
     await page.goto("/");
     await expect(page.getByTestId("hero-cta-start")).toBeVisible();
-    await expect(page.getByText(/TobIA's Core/i).first()).toBeVisible();
+    const landingText = await page.textContent("body");
+    expect(landingText).toContain("TobIA's Core");
+    expect(landingText?.toLowerCase()).not.toContain("ingeniero de élite");
+    expect(landingText?.toLowerCase()).not.toContain("portafolio de élite");
+    expect(landingText?.toLowerCase()).not.toContain("juanbiassini");
 
     await page.goto("/program");
     await expect(page.getByRole("heading", { name: /Full-Stack & Applied AI Engineering Program/i })).toBeVisible();
@@ -41,30 +54,41 @@ test.describe("TobIA's Core — End-to-End Professional Verification Suite", () 
 
     await page.goto("/p/demo-architect", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: "Alex Rivera" }).first()).toBeVisible();
+    await expect(page.getByTestId("copy-portfolio-url")).toBeVisible();
+    await expect(page.getByText(/CoreStack Architecture/i).first()).toBeVisible();
     await expect(page.getByText(/SeatLock Live/i).first()).toBeVisible();
+    const demoHtml = await page.content();
+    expect(demoHtml.toLowerCase()).not.toContain("juanbiassini");
 
     const pdfRes = await request.get("/api/cv/pdf?username=demo-architect");
     expect(pdfRes.status()).toBe(200);
     expect(pdfRes.headers()["content-type"]).toContain("application/pdf");
     const pdfBytes = await pdfRes.body();
     expect(pdfBytes.subarray(0, 5).toString("utf8")).toBe("%PDF-");
+    expect(countPdfPages(pdfBytes)).toBe(1);
   });
 
-  test("2. Authentication security guards block disposable emails, weak passwords, and leak no user existence", async ({
+  test("2. Auth security guards, hidden unconfigured OAuth buttons, and mandatory email verification WITHOUT auto-login", async ({
     page,
+    request,
   }) => {
     const formAlert = page.locator('[role="alert"]:not(#__next-route-announcer__)');
 
     await page.goto("/register");
+    // Unconfigured OAuth providers must not show dead/misleading buttons
+    await expect(page.getByRole("button", { name: /Continuar con GitHub/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Continuar con Google/i })).toHaveCount(0);
+
+    await page.locator("#register-name").fill("Usuario Seguridad");
     await page.locator("#register-email").fill("hacker@mailinator.com");
     await page.locator("#register-password").fill("TobiasCore#2027!");
     await page.locator("#accept-terms").click();
-    await page.getByRole("button", { name: /Crear cuenta y continuar/i }).click();
+    await page.getByRole("button", { name: /^Crear cuenta$/i }).click();
     await expect(formAlert).toContainText(/temporales|desechables/i);
 
     await page.locator("#register-email").fill(`weak.${uniqueId}@tobiascore-test.com`);
     await page.locator("#register-password").fill("weak");
-    await page.getByRole("button", { name: /Crear cuenta y continuar/i }).click();
+    await page.getByRole("button", { name: /^Crear cuenta$/i }).click();
     await expect(formAlert).toContainText(/5 requisitos|seguridad/i);
 
     await page.goto("/login");
@@ -72,41 +96,110 @@ test.describe("TobIA's Core — End-to-End Professional Verification Suite", () 
     await page.locator("#login-password").fill("WrongPassword#2027!");
     await page.getByRole("button", { name: /^Ingresar$/i }).click();
     await expect(formAlert).toContainText("Correo o contraseña incorrectos.");
-  });
 
-  test("3. Full authenticated journey across ALL TobIA's Core modules", async ({ page }) => {
-    test.setTimeout(180_000);
-
-    // Register
+    // Register real E2E account -> MUST redirect to /verify-email and NOT auto-sign in
     await page.goto("/register");
+    await page.locator("#register-name").fill("Tester E2E");
     await page.locator("#register-email").fill(testEmail);
     await page.locator("#register-password").fill(testPass);
     await page.locator("#accept-terms").click();
-    await page.getByRole("button", { name: /Crear cuenta y continuar/i }).click();
+    await page.getByRole("button", { name: /^Crear cuenta$/i }).click();
 
-    // Onboarding Step 1 -> Step 2 -> Dashboard
+    await page.waitForURL(/\/verify-email/, { timeout: 15_000 });
+
+    // Confirm protected route still redirects to /login (no auto-login on signup)
+    await page.goto("/dashboard");
+    await page.waitForURL(/\/login/, { timeout: 15_000 });
+
+    // Attempt login BEFORE verification -> must be blocked
+    await page.locator("#login-email").fill(testEmail);
+    await page.locator("#login-password").fill(testPass);
+    await page.getByRole("button", { name: /^Ingresar$/i }).click();
+    await expect(formAlert).toContainText(/verificaci[oó]n de correo/i);
+
+    // Fetch welcome email from local loopback dev outbox
+    const outboxRes = await request.get(`/api/auth/dev-outbox?email=${encodeURIComponent(testEmail)}`);
+    expect(outboxRes.status()).toBe(200);
+    const outboxJson = (await outboxRes.json()) as {
+      template: string;
+      payload: { otp?: string; verifyUrl?: string };
+    };
+    expect(outboxJson.template).toBe("welcome-verify");
+    expect(outboxJson.payload.otp).toMatch(/^\d{6}$/);
+    expect(outboxJson.payload.verifyUrl).toContain("/verify-email");
+
+    // Click/visit verification URL -> verifies account WITHOUT auto-login
+    await page.goto(outboxJson.payload.verifyUrl!, { waitUntil: "networkidle" });
+    await expect(page.getByText(/Cuenta verificada correctamente/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("go-to-login-after-verify")).toBeVisible();
+
+    // Verify still NOT logged in after email verification
+    await page.goto("/dashboard");
+    await page.waitForURL(/\/login/, { timeout: 15_000 });
+  });
+
+  test("3. Complete authenticated journey + YouTube Venture Builder + HD CV photo + public portfolio sharing", async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+
+    // Explicit login after verification in Test 2
+    await page.goto("/login");
+    await page.locator("#login-email").fill(testEmail);
+    await page.locator("#login-password").fill(testPass);
+    await page.getByRole("button", { name: /^Ingresar$/i }).click();
+
+    // First login forces onboarding to configure weekly plan
     await page.waitForURL(/\/onboarding/, { timeout: 15_000 });
     await page.locator("#onb-alias").fill("TesterE2E");
     await page.getByRole("button", { name: /Siguiente paso/i }).click();
-    await page.getByRole("button", { name: /Entrar a TobIA's Core/i }).click();
+    await page.getByTestId("weekly-preset-20").click();
+    await page.getByRole("button", { name: /Entrar al panel/i }).click();
 
     await page.waitForURL(/\/dashboard/, { timeout: 15_000 });
     await page.waitForLoadState("networkidle");
-    await expect(page.getByText(/TesterE2E/i).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Bienvenido\/a, TesterE2E/i })).toBeVisible();
 
-    const portfolioHref = await page.getByRole("link", { name: /Portafolio público/i }).first().getAttribute("href");
+    // Daily flame streak badge & 7-day popover
+    const streakBadge = page.getByTestId("streak-flame-badge");
+    await expect(streakBadge).toBeVisible();
+    await expect(streakBadge).toContainText(/1 d[ií]a/i);
+    await streakBadge.click();
+    await expect(page.getByText(/Racha actual/i).first()).toBeVisible();
+    await expect(page.getByText(/Mejor racha/i).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    const portfolioHref = await page.getByRole("link", { name: /Portafolio/i }).first().getAttribute("href");
     expect(portfolioHref).toMatch(/^\/p\/.+/);
+    const publicUsername = portfolioHref!.replace(/^\/p\//, "");
 
-    // Bootcamp overview & Skill Tree
+    // Dynamic Weekly Study Plan live recalculation
     await page.goto("/bootcamp", { waitUntil: "networkidle" });
-    await expect(page.getByText(/Fase 1/i).first()).toBeVisible();
+    await expect(page.getByTestId("active-weekly-hours")).toContainText("20 h/sem");
+    const weeksAt20 = Number((await page.getByTestId("total-plan-weeks").textContent())?.replace(/\D/g, "") || "0");
+    await page.getByTestId("weekly-plan-adjust-trigger").click();
+    await page.getByTestId("adjust-preset-12").click();
+    await Promise.all([
+      page.waitForResponse((res) => res.url().includes("/api/settings/profile") && res.request().method() === "PATCH" && res.ok()),
+      page.getByTestId("weekly-plan-save-button").click(),
+    ]);
+    await expect(page.getByTestId("active-weekly-hours")).toContainText("12 h/sem");
+    const weeksAt12 = Number((await page.getByTestId("total-plan-weeks").textContent())?.replace(/\D/g, "") || "0");
+    expect(weeksAt12).toBeGreaterThan(weeksAt20);
 
+    // Skill Tree
     await page.goto("/bootcamp/skill-tree", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: /Skill Tree Interactivo/i }).first()).toBeVisible();
 
-    // Lesson: Mini Quiz + Just-in-Time Theory Generator
+    // Executive Lesson View (schematic + illustration + TOC + case study brand + quiz + JIT)
     await page.goto("/bootcamp/lessons/git-github-flujo-profesional", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: /Git/i }).first()).toBeVisible();
+    await expect(page.getByText(/ESQUEMA INTERACTIVO/i).first()).toBeVisible();
+    await expect(page.getByText(/ShipGuard Cloud/i).first()).toBeVisible();
+    await expect(page.getByText(/Índice de la lección/i).first()).toBeVisible();
+    const imgCount = await page.locator('img[alt*="Ilustración técnica"]').count();
+    expect(imgCount).toBeGreaterThanOrEqual(1);
+
     const questionCards = page.locator("button").filter({ hasText: /^A\./ });
     const count = await questionCards.count();
     expect(count).toBeGreaterThanOrEqual(4);
@@ -132,7 +225,7 @@ test.describe("TobIA's Core — End-to-End Professional Verification Suite", () 
     ]);
     await expect(page.getByText(/\/100/).first()).toBeVisible({ timeout: 20_000 });
 
-    // AI Accelerator — Audit Exercise
+    // AI Accelerator
     await page.goto("/bootcamp/accelerator", { waitUntil: "networkidle" });
     await page.locator("#audit-findings").fill(
       "Detecté SQL injection por interpolación directa en sql.raw, falta de whitelist en ORDER BY y riesgo de autorización multi-tenant.",
@@ -154,11 +247,6 @@ test.describe("TobIA's Core — End-to-End Professional Verification Suite", () 
     await page.getByRole("tab", { name: /Actualizaciones Delta/i }).first().click();
     await expect(page.getByText(/cambios clave/i).first()).toBeVisible();
 
-    // Day-0 Projects Board
-    await page.goto("/bootcamp/projects", { waitUntil: "networkidle" });
-    await expect(page.getByText(/CorePay Ledger/i).first()).toBeVisible();
-    await expect(page.getByText(/SeatLock Live/i).first()).toBeVisible();
-
     // Technical Interview Simulator
     await page.goto("/bootcamp/interviews", { waitUntil: "networkidle" });
     await Promise.all([
@@ -178,14 +266,7 @@ test.describe("TobIA's Core — End-to-End Professional Verification Suite", () 
     ]);
     await expect(page.getByText(/Feedback con Rúbrica/i).first()).toBeVisible({ timeout: 25_000 });
 
-    // Authenticated user's own ATS CV PDF
-    await page.goto("/bootcamp/cv", { waitUntil: "networkidle" });
-    const ownPdfRes = await page.request.get("/api/cv/pdf");
-    expect(ownPdfRes.status()).toBe(200);
-    expect(ownPdfRes.headers()["content-type"]).toContain("application/pdf");
-    expect((await ownPdfRes.body()).subarray(0, 5).toString("utf8")).toBe("%PDF-");
-
-    // Floating Alis + Second Brain Notes
+    // Floating Alis + Notes
     await page.goto("/dashboard", { waitUntil: "networkidle" });
     const alisBtn = page.getByTestId("alis-floating-button").first();
     await expect(alisBtn).toBeVisible();
@@ -198,68 +279,97 @@ test.describe("TobIA's Core — End-to-End Professional Verification Suite", () 
       page.waitForResponse((res) => res.url().includes("/api/notes") && res.request().method() === "POST" && res.ok()),
       saveNoteBtn.click(),
     ]);
-
     await page.goto("/notes", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: /Cuaderno|Notas/i }).first()).toBeVisible();
     await expect(page.getByText(/Nota con Alis/i).first()).toBeVisible({ timeout: 10_000 });
 
-    // Venture Builder — create venture, verify 3 tracks & audit evidence
+    // Venture Builder — Domain-Adaptive YouTuber / Creator Test
     await page.goto("/ventures", { waitUntil: "networkidle" });
     await page.getByTestId("new-venture-button").first().click();
-    await page.locator("#v-name").fill("EcoStock UY");
-    await page.locator("#v-idea").fill("Control de stock simple por WhatsApp para pequeños comercios en Uruguay.");
-    await page.locator("#v-market").fill("Almacenes y comercios minoristas en Uruguay");
-    await page.getByRole("button", { name: /Generar 3 rutas/i }).click();
+    await page.locator("#v-name").fill("Canal YouTube DevLab");
+    await page
+      .locator("#v-idea")
+      .fill("Quiero ser youtuber de programación y arquitectura de software con tutoriales semanales.");
+    await page.getByTestId("venture-step-1-next").click();
+    await page.locator("#v-market").fill("Estudiantes y desarrolladores hispanohablantes");
+    await page.getByTestId("venture-step-2-next").click();
+    await page.getByTestId("venture-submit-button").click();
 
     await page.waitForURL(/\/ventures\/[^/]+$/, { timeout: 30_000 });
     await page.waitForLoadState("networkidle");
-    await expect(page.getByRole("heading", { name: "EcoStock UY" }).first()).toBeVisible();
-    await page.getByPlaceholder(/6 entrevistas con comercios locales/i).fill("Entrevistas iniciales Montevideo");
+    await expect(page.getByRole("heading", { name: "Canal YouTube DevLab" }).first()).toBeVisible();
+    await expect(page.getByTestId("venture-archetype-badge")).toContainText("Creador / Media");
+
+    const workspaceText = (await page.textContent("main"))?.toLowerCase() ?? "";
+    expect(workspaceText).toMatch(/audiencia|nicho|video|guion|retenci|miniatura|youtube/);
+    expect(workspaceText).not.toContain("primeros clientes y monetización");
+
+    await page.getByTestId("venture-evidence-title").fill("Piloto #1 YouTube");
     await page
-      .getByPlaceholder(/Pegá los resultados reales/i)
-      .fill('Entrevisté a 6 almacenes en Pocitos y 4 dijeron "necesito alertas de stock mínimo por WhatsApp".');
+      .getByTestId("venture-evidence-content")
+      .fill("Publicamos video piloto de 12 min con CTR de 7.1%, retención media AVD de 54% y 12 comentarios pidiendo episodio 2.");
     await Promise.all([
       page.waitForResponse((res) => res.url().includes("/api/ai/venture-audit") && res.request().method() === "POST" && res.ok()),
       page.getByRole("button", { name: /Auditar evidencia con IA/i }).click(),
     ]);
     await expect(page.getByText(/\/100/).first()).toBeVisible({ timeout: 25_000 });
 
-    await page.getByRole("tab", { name: /3 Rutas/i }).first().click();
+    await page.getByRole("tab", { name: /Canvas Estratégico/i }).click();
+    await expect(page.getByText(/CTR, Retención/i).first()).toBeVisible();
+
+    await page.getByRole("tab", { name: /Métricas/i }).click();
+    await expect(page.getByText(/Piezas publicadas/i).first()).toBeVisible();
+
+    await page.getByRole("tab", { name: /3 Rutas/i }).click();
     await expect(page.getByTestId("venture-track-bootstrap_zero")).toBeVisible();
     await expect(page.getByTestId("venture-track-low_capital")).toBeVisible();
     await expect(page.getByTestId("venture-track-accelerated")).toBeVisible();
 
-    // Settings: upload avatar PNG + save inline data URL profile -> verify on user's public portfolio
-    await page.goto("/settings", { waitUntil: "networkidle" });
-    const fileInput = page.locator('input[type="file"][accept*="image/png"]');
+    // CV Builder: direct HD PNG avatar upload + strictly 1-page PDF export
+    await page.goto("/bootcamp/cv", { waitUntil: "networkidle" });
     await Promise.all([
       page.waitForResponse((res) => res.url().includes("/api/upload") && res.request().method() === "POST" && res.ok()),
-      fileInput.setInputFiles({
-        name: "avatar.png",
+      page.getByTestId("cv-avatar-input").setInputFiles({
+        name: "avatar-hd.png",
         mimeType: "image/png",
         buffer: TINY_PNG_BUFFER,
       }),
     ]);
+    await page.getByRole("button", { name: /^Guardar$/i }).click();
+    const ownPdfRes = await page.request.get("/api/cv/pdf");
+    expect(ownPdfRes.status()).toBe(200);
+    expect(ownPdfRes.headers()["content-type"]).toContain("application/pdf");
+    const ownPdfBytes = await ownPdfRes.body();
+    expect(ownPdfBytes.subarray(0, 5).toString("utf8")).toBe("%PDF-");
+    expect(countPdfPages(ownPdfBytes)).toBe(1);
 
-    const customBio = "Ingeniero E2E verificando producción completa de TobIA's Core.";
-    await page.locator("textarea").first().fill(customBio);
+    // Honest Public Portfolio in a BRAND-NEW UNAUTHENTICATED context (before starting any project)
+    const appOrigin = new URL(page.url()).origin;
+    const anonContext = await browser.newContext();
+    const anonPage = await anonContext.newPage();
+    await anonPage.goto(`${appOrigin}/p/${publicUsername}`, { waitUntil: "networkidle" });
+    await expect(anonPage.getByTestId("copy-portfolio-url")).toBeVisible();
+    await expect(anonPage.getByText(/Progreso Técnico y Competencias Verificadas/i)).toBeVisible();
+    await expect(anonPage.getByText(/CorePay Ledger/i)).toHaveCount(0);
 
-    const [profileRes] = await Promise.all([
-      page.waitForResponse((res) => res.url().includes("/api/settings/profile") && res.request().method() === "PATCH"),
-      page.getByRole("button", { name: /Guardar perfil/i }).click(),
+    // Authenticated user completes CorePay Ledger -> auto-featured in public portfolio
+    await page.goto("/bootcamp/projects/corepay-ledger", { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: /Estado y Portafolio/i }).click();
+    await page.getByRole("combobox").first().click();
+    await page.getByRole("option", { name: /Completado/i }).click();
+    await Promise.all([
+      page.waitForResponse((res) => res.url().includes("/api/projects") && res.request().method() === "PATCH" && res.ok()),
+      page.getByRole("button", { name: /Guardar cambios/i }).click(),
     ]);
-    expect(profileRes.status()).toBe(200);
 
-    // Explicitly verify PATCH /api/settings/profile also accepts inline base64 data URLs directly (Vercel fallback case)
-    const inlineDataUrl = `data:image/png;base64,${TINY_PNG_BUFFER.toString("base64").repeat(12)}`;
-    const inlinePatch = await page.request.patch("/api/settings/profile", {
-      data: { avatarUrl: inlineDataUrl, bio: customBio },
-    });
-    expect(inlinePatch.status()).toBe(200);
-
-    // User's own shareable Public Portfolio reflects updated bio & seeded projects
-    await page.goto(portfolioHref!, { waitUntil: "networkidle" });
-    await expect(page.getByText(customBio).first()).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText(/CorePay Ledger/i).first()).toBeVisible({ timeout: 10_000 });
+    // Reload unauthenticated context -> CorePay Ledger now appears under Proyectos Construidos + PDF downloads without auth
+    await anonPage.reload({ waitUntil: "networkidle" });
+    await expect(anonPage.getByRole("heading", { name: /Proyectos Construidos/i })).toBeVisible();
+    await expect(anonPage.getByText(/CorePay Ledger/i).first()).toBeVisible();
+    const anonPdf = await anonContext.request.get(
+      `${appOrigin}/api/cv/pdf?username=${encodeURIComponent(publicUsername)}`,
+    );
+    expect(anonPdf.status()).toBe(200);
+    expect(countPdfPages(await anonPdf.body())).toBe(1);
+    await anonContext.close();
   });
 });

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ExternalLink, FolderGit2, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { CASE_STUDY_BRANDS, CaseStudyBrandCard } from "@/components/common/case-study-brands";
 import { TechBadge } from "@/components/common/tech-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -172,6 +173,7 @@ export function ProjectsBoardClient({ initialProjects }: { initialProjects: User
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {visible.map((proj) => {
           const meta = STATUS_META[proj.status] ?? STATUS_META.pending;
+          const brand = CASE_STUDY_BRANDS[proj.slug];
           return (
             <div key={proj.id} className="flex flex-col rounded-2xl border border-border bg-card p-5">
               <div className="flex items-center justify-between gap-2">
@@ -186,6 +188,8 @@ export function ProjectsBoardClient({ initialProjects }: { initialProjects: User
                   <FolderGit2 className="h-4 w-4 text-muted-foreground" />
                 )}
               </div>
+
+              {brand ? <CaseStudyBrandCard brand={brand} compact className="mt-3" /> : null}
 
               <h3 className="mt-3 text-lg font-bold tracking-tight">{proj.title}</h3>
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{proj.tagline}</p>

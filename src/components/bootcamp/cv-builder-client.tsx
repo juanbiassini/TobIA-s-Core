@@ -1,22 +1,91 @@
 "use client";
 
 import * as React from "react";
-import { Download, Loader2, Plus, Save, Sparkles, Trash2, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Camera, Download, Loader2, Plus, Save, Sparkles, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import type { CvData } from "@/db/schema";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
-export function CvBuilderClient({ initialCv, username }: { initialCv: CvData; username: string | null }) {
-  const [cv, setCv] = React.useState<CvData>(initialCv);
+async function prepareHighQualityAvatar(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+  if (file.type === "image/png" && file.size <= 1_500_000) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDim = 800;
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    // JPEG or PNG required for @react-pdf/renderer compatibility (WebP is unsupported in PDF renderer)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    if (!blob) return file;
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "avatar";
+    return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
+export function CvBuilderClient({
+  initialCv,
+  initialAvatarUrl,
+  username,
+}: {
+  initialCv: CvData;
+  initialAvatarUrl: string | null;
+  username: string | null;
+}) {
+  const router = useRouter();
+  const [cv, setCv] = React.useState<CvData>({
+    ...initialCv,
+    showPhotoInPdf: initialCv.showPhotoInPdf !== false,
+  });
+  const [avatarUrl, setAvatarUrl] = React.useState<string | null>(initialAvatarUrl);
   const [skillsInput, setSkillsInput] = React.useState(initialCv.skills.join(", "));
   const [certsInput, setCertsInput] = React.useState(initialCv.certifications.join("\n"));
   const [suggestions, setSuggestions] = React.useState<string[]>([]);
   const [uploading, setUploading] = React.useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
   const [optimizing, setOptimizing] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+
+  const handleAvatarUpload = async (file: File) => {
+    setUploadingAvatar(true);
+    try {
+      const prepared = await prepareHighQualityAvatar(file);
+      const fd = new FormData();
+      fd.append("file", prepared);
+      fd.append("folder", "avatars");
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) throw new Error(data.error || "Error subiendo imagen");
+      setAvatarUrl(data.url);
+      // Persist immediately so the PDF endpoint uses the new photo right away
+      await fetch("/api/settings/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarUrl: data.url }),
+      });
+      toast.success("Foto de perfil actualizada en alta calidad para tu perfil y CV PDF.");
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo subir la foto.");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
 
   const handleImportFile = async (file: File) => {
     setUploading(true);
@@ -26,7 +95,7 @@ export function CvBuilderClient({ initialCv, username }: { initialCv: CvData; us
       const res = await fetch("/api/cv/import", { method: "POST", body: formData });
       const data = (await res.json()) as { cv?: CvData; detectedSkills?: string[]; error?: string };
       if (!res.ok || !data.cv) throw new Error(data.error || "Error importando CV");
-      setCv(data.cv);
+      setCv({ ...data.cv, showPhotoInPdf: cv.showPhotoInPdf !== false });
       setSkillsInput(data.cv.skills.join(", "));
       toast.success(`CV leído correctamente (${data.detectedSkills?.length ?? 0} skills detectadas).`);
     } catch (err) {
@@ -46,10 +115,10 @@ export function CvBuilderClient({ initialCv, username }: { initialCv: CvData; us
       });
       if (!res.ok) throw new Error();
       const data = (await res.json()) as { cv: CvData; suggestions: string[] };
-      setCv(data.cv);
+      setCv({ ...data.cv, showPhotoInPdf: cv.showPhotoInPdf !== false });
       setSkillsInput(data.cv.skills.join(", "));
       setSuggestions(data.suggestions);
-      toast.success("CV optimizado para filtros ATS y reclutadores IT.");
+      toast.success("CV optimizado para filtros ATS y lectura ejecutiva.");
     } catch {
       toast.error("No pudimos optimizar el CV.");
     } finally {
@@ -69,16 +138,18 @@ export function CvBuilderClient({ initialCv, username }: { initialCv: CvData; us
         .split("\n")
         .map((c) => c.trim())
         .filter(Boolean),
+      showPhotoInPdf: cv.showPhotoInPdf !== false,
     };
     try {
       const res = await fetch("/api/settings/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cvData: merged }),
+        body: JSON.stringify({ cvData: merged, avatarUrl }),
       });
       if (!res.ok) throw new Error();
       setCv(merged);
-      toast.success("CV guardado. Listo para exportar en 1 carilla PDF.");
+      toast.success("CV guardado. Listo para exportar en 1 página A4.");
+      router.refresh();
     } catch {
       toast.error("Error guardando cambios.");
     } finally {
@@ -103,6 +174,12 @@ export function CvBuilderClient({ initialCv, username }: { initialCv: CvData; us
   };
 
   const pdfHref = username ? `/api/cv/pdf?username=${encodeURIComponent(username)}` : "/api/cv/pdf";
+  const showPhoto = cv.showPhotoInPdf !== false;
+  const previewSkills = skillsInput
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 14);
 
   return (
     <div className="space-y-6">
@@ -133,9 +210,9 @@ export function CvBuilderClient({ initialCv, username }: { initialCv: CvData; us
             Guardar
           </Button>
           <Button size="sm" asChild>
-            <a href={pdfHref} target="_blank" rel="noopener noreferrer">
+            <a href={pdfHref} target="_blank" rel="noopener noreferrer" data-testid="cv-export-pdf-link">
               <Download className="mr-1.5 h-3.5 w-3.5" />
-              Exportar PDF (1 carilla)
+              Exportar PDF (1 página)
             </a>
           </Button>
         </div>
@@ -154,7 +231,53 @@ export function CvBuilderClient({ initialCv, username }: { initialCv: CvData; us
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-5 rounded-2xl border border-border bg-card p-6 lg:col-span-7">
-          <h2 className="text-base font-bold">Datos del CV ATS</h2>
+          <h2 className="font-display text-base font-bold">Foto de Perfil &amp; Datos del CV</h2>
+
+          {/* Direct Photo Upload + PDF toggle */}
+          <div className="flex flex-col gap-4 rounded-xl border border-border/80 bg-background/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3.5">
+              <Avatar className="h-14 w-14 rounded-xl border border-primary/30">
+                <AvatarImage src={avatarUrl || undefined} alt={cv.fullName} className="object-cover" />
+                <AvatarFallback className="rounded-xl bg-primary/15 text-sm font-bold text-primary">
+                  {(cv.fullName || "CV").slice(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium hover:border-primary/50">
+                  {uploadingAvatar ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Camera className="h-3.5 w-3.5 text-primary" />
+                  )}
+                  Cambiar foto (PNG/JPG HD)
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    data-testid="cv-avatar-input"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleAvatarUpload(f);
+                    }}
+                  />
+                </label>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Se sincroniza con tu perfil público y se incrusta en 800 px nítidos en el PDF.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 sm:flex-col sm:items-end">
+              <Switch
+                id="show-photo-pdf"
+                checked={showPhoto}
+                onCheckedChange={(checked) => setCv((prev) => ({ ...prev, showPhotoInPdf: checked }))}
+              />
+              <Label htmlFor="show-photo-pdf" className="text-[11px] text-muted-foreground">
+                Mostrar foto en PDF
+              </Label>
+            </div>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label>Nombre completo</Label>
@@ -186,7 +309,7 @@ export function CvBuilderClient({ initialCv, username }: { initialCv: CvData; us
 
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <Label>Experiencia laboral (máx. 3 en 1 carilla)</Label>
+              <Label>Experiencia laboral (máx. 3 en 1 página)</Label>
               <Button type="button" size="sm" variant="outline" onClick={addExperience}>
                 <Plus className="mr-1 h-3.5 w-3.5" />
                 Agregar
@@ -254,43 +377,65 @@ export function CvBuilderClient({ initialCv, username }: { initialCv: CvData; us
           </div>
         </div>
 
-        {/* Live ATS single-page preview */}
+        {/* Live airy ATS single-page preview */}
         <div className="lg:col-span-5">
-          <div className="sticky top-20 rounded-2xl border border-border bg-white p-6 text-slate-900 shadow-xl">
-            <div className="border-b-2 border-blue-600 pb-2.5">
-              <h3 className="text-xl font-bold text-slate-950">{cv.fullName}</h3>
-              <p className="text-xs font-semibold text-blue-600">{cv.headline}</p>
-              <p className="mt-1 text-[10px] text-slate-600">
-                {cv.location} · {cv.email}
-              </p>
+          <div className="sticky top-20 rounded-2xl border border-border bg-white p-7 text-slate-900 shadow-xl">
+            <div className="flex items-center justify-between gap-4 border-b-2 border-blue-600 pb-3.5">
+              <div className="min-w-0 flex-1">
+                <h3 className="font-display text-xl font-bold leading-tight text-slate-950">{cv.fullName}</h3>
+                <p className="mt-0.5 text-xs font-semibold text-blue-600">{cv.headline}</p>
+                <p className="mt-1.5 text-[10px] text-slate-600">
+                  {cv.location} · {cv.email}
+                </p>
+              </div>
+              {showPhoto && avatarUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={avatarUrl}
+                  alt={cv.fullName}
+                  className="h-14 w-14 shrink-0 rounded-lg border border-blue-100 object-cover"
+                />
+              ) : null}
             </div>
+
             {cv.summary ? (
-              <div className="mt-3">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5">
+              <div className="mt-4">
+                <p className="border-b border-slate-200 pb-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-900">
                   Perfil Profesional
                 </p>
-                <p className="mt-1 text-[10px] leading-relaxed text-slate-700">{cv.summary}</p>
+                <p className="mt-1.5 text-[10px] leading-relaxed text-slate-700">{cv.summary}</p>
               </div>
             ) : null}
-            <div className="mt-3">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5">
+
+            <div className="mt-4">
+              <p className="border-b border-slate-200 pb-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-900">
                 Stack Técnico
               </p>
-              <p className="mt-1 text-[10px] text-slate-700">{skillsInput}</p>
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {previewSkills.map((s) => (
+                  <span
+                    key={s}
+                    className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[9px] font-semibold text-blue-900"
+                  >
+                    {s}
+                  </span>
+                ))}
+              </div>
             </div>
+
             {cv.experience.length > 0 ? (
-              <div className="mt-3 space-y-2">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-0.5">
+              <div className="mt-4 space-y-2.5">
+                <p className="border-b border-slate-200 pb-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-900">
                   Experiencia
                 </p>
                 {cv.experience.slice(0, 3).map((e) => (
-                  <div key={e.id}>
+                  <div key={e.id} className="border-l-2 border-slate-200 pl-2">
                     <div className="flex justify-between text-[10px] font-bold">
                       <span>{e.role || "Rol"}</span>
                       <span className="font-normal text-slate-500">{e.period}</span>
                     </div>
-                    <p className="text-[9.5px] text-blue-600">{e.company}</p>
-                    <ul className="list-disc pl-4 text-[9.5px] text-slate-700">
+                    <p className="text-[9.5px] font-semibold text-blue-600">{e.company}</p>
+                    <ul className="mt-0.5 list-disc pl-3.5 text-[9.5px] leading-relaxed text-slate-700">
                       {e.bullets.filter(Boolean).slice(0, 3).map((b, i) => (
                         <li key={i}>{b}</li>
                       ))}
@@ -299,8 +444,9 @@ export function CvBuilderClient({ initialCv, username }: { initialCv: CvData; us
                 ))}
               </div>
             ) : null}
-            <p className="mt-4 text-center text-[9px] text-slate-400">
-              Vista previa en formato ATS de exactamente 1 carilla A4
+
+            <p className="mt-5 border-t border-slate-200 pt-2.5 text-center text-[9px] text-slate-400">
+              Vista previa distribuida · Formato ATS 1 página A4
             </p>
           </div>
         </div>

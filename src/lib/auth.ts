@@ -5,16 +5,29 @@ import { nextCookies } from "better-auth/next-js";
 import { emailOTP, twoFactor } from "better-auth/plugins";
 import { db } from "@/lib/db";
 import * as schema from "@/db/schema";
-import { env, features } from "@/lib/env";
+import { nanoid } from "nanoid";
+import { env, getGithubOAuthConfig, getGoogleOAuthConfig, getOwnerNotifyEmail } from "@/lib/env";
 import { sendEmail } from "@/lib/email";
 import { isDisposableEmail } from "@/lib/security/disposable-emails";
+
+function slugifyBase(input: string): string {
+  const cleaned = input
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24);
+  return cleaned || "perfil";
+}
 
 /**
  * Better Auth server instance — single source of truth for authentication.
  *
- * - GitHub + Google OAuth (enabled only when credentials exist)
+ * - GitHub + Google OAuth (enabled automatically when credentials exist)
  * - Email + password (min 10 chars, complexity enforced client + server side)
- * - Email OTP verification (6 digits) via Resend
+ * - Mandatory email verification via welcome email (link + 6-digit OTP) with NO auto-login
+ * - Optional owner notification email on new registrations
  * - TOTP 2FA with backup codes
  * - Database-backed rate limiting (5 sign-in attempts / 15 min)
  * - Generic error messages to avoid user enumeration
@@ -34,6 +47,16 @@ const resolvedBaseUrl = vercelProdOrigin
     (!isLocalhostUrl(env.NEXT_PUBLIC_APP_URL) ? env.NEXT_PUBLIC_APP_URL : undefined) ??
     vercelProdOrigin
   : (env.BETTER_AUTH_URL ?? env.NEXT_PUBLIC_APP_URL);
+
+function toSafePublicUrl(url: string): string {
+  if (vercelProdOrigin && isLocalhostUrl(url)) {
+    return url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, vercelProdOrigin);
+  }
+  return url;
+}
+
+const githubCfg = getGithubOAuthConfig();
+const googleCfg = getGoogleOAuthConfig();
 
 export const auth = betterAuth({
   appName: "TobIA's Core",
@@ -57,32 +80,33 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 10,
     maxPasswordLength: 128,
-    autoSignIn: true,
-    requireEmailVerification: false,
+    autoSignIn: false,
+    requireEmailVerification: true,
     revokeSessionsOnPasswordReset: true,
     resetPasswordTokenExpiresIn: 60 * 30,
     sendResetPassword: async ({ user, url }) => {
-      const safeUrl =
-        vercelProdOrigin && isLocalhostUrl(url)
-          ? url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, vercelProdOrigin)
-          : url;
       await sendEmail({
         to: user.email,
         subject: "Restablecé tu contraseña — TobIA's Core",
         template: "reset-password",
-        data: { name: user.name, url: safeUrl },
+        data: { name: user.name, url: toSafePublicUrl(url) },
       });
     },
   },
 
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: false,
+  },
+
   socialProviders: {
-    ...(features.github && {
-      github: { clientId: env.GITHUB_CLIENT_ID!, clientSecret: env.GITHUB_CLIENT_SECRET! },
+    ...(githubCfg && {
+      github: { clientId: githubCfg.clientId, clientSecret: githubCfg.clientSecret },
     }),
-    ...(features.google && {
+    ...(googleCfg && {
       google: {
-        clientId: env.GOOGLE_CLIENT_ID!,
-        clientSecret: env.GOOGLE_CLIENT_SECRET!,
+        clientId: googleCfg.clientId,
+        clientSecret: googleCfg.clientSecret,
         prompt: "select_account",
       },
     }),
@@ -111,10 +135,10 @@ export const auth = betterAuth({
     window: 60,
     max: 100,
     customRules: {
-      "/sign-in/email": { window: 60 * 15, max: 5 },
+      "/sign-in/email": { window: 60 * 15, max: 10 },
       "/sign-up/email": { window: 60 * 60, max: 10 },
       "/request-password-reset": { window: 60 * 15, max: 3 },
-      "/email-otp/send-verification-otp": { window: 60 * 10, max: 3 },
+      "/email-otp/send-verification-otp": { window: 60 * 10, max: 10 },
       "/two-factor/verify-totp": { window: 60 * 5, max: 5 },
     },
   },
@@ -124,10 +148,33 @@ export const auth = betterAuth({
       create: {
         before: async (user) => {
           if (isDisposableEmail(user.email)) {
-            // Generic message — never reveal validation internals.
             throw new Error("No pudimos crear la cuenta con ese correo.");
           }
-          return { data: user };
+          const existingUsername = (user as { username?: string | null }).username;
+          const generatedUsername =
+            existingUsername ||
+            `${slugifyBase(user.name || user.email.split("@")[0] || "perfil")}-${nanoid(4).toLowerCase()}`;
+          return {
+            data: {
+              ...user,
+              username: generatedUsername,
+            },
+          };
+        },
+        after: async (user) => {
+          const ownerEmail = getOwnerNotifyEmail();
+          if (ownerEmail && ownerEmail.toLowerCase() !== user.email.toLowerCase()) {
+            void sendEmail({
+              to: ownerEmail,
+              subject: `Nuevo registro pendiente de verificación — ${user.email}`,
+              template: "owner-signup-notice",
+              data: {
+                name: user.name,
+                email: user.email,
+                createdAt: new Date().toISOString(),
+              },
+            }).catch(() => undefined);
+          }
         },
       },
     },
@@ -136,9 +183,23 @@ export const auth = betterAuth({
   plugins: [
     emailOTP({
       otpLength: 6,
-      expiresIn: 60 * 10,
-      sendVerificationOnSignUp: false,
+      expiresIn: 60 * 15,
+      overrideDefaultEmailVerification: true,
+      sendVerificationOnSignUp: true,
       async sendVerificationOTP({ email, otp, type }) {
+        if (type === "email-verification") {
+          const base = resolvedBaseUrl.replace(/\/$/, "");
+          const verifyUrl = toSafePublicUrl(
+            `${base}/verify-email?email=${encodeURIComponent(email)}&code=${encodeURIComponent(otp)}`,
+          );
+          await sendEmail({
+            to: email,
+            subject: "Bienvenido/a a TobIA's Core — Verificá tu cuenta de correo",
+            template: "welcome-verify",
+            data: { email, otp, verifyUrl },
+          });
+          return;
+        }
         await sendEmail({
           to: email,
           subject: "Tu código de verificación — TobIA's Core",

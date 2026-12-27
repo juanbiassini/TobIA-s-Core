@@ -211,8 +211,10 @@ export const LESSONS_1_2: SeedLesson[] = [
     estimatedMinutes: 90,
     difficulty: "Fundamental",
     technologies: ["Git", "GitHub"],
-    infographicUrl: null,
-    contentMarkdown: `## 1. Cómo funciona Git por dentro (más allá de memorizar comandos)
+    infographicUrl: "/images/infographics/git-dag-workflow.jpg",
+    contentMarkdown: `
+> [!IMPORTANT] En equipos profesionales, un historial limpio con commits atómicos y Pull Requests pequeños ==reduce el tiempo de revisión y facilita rollbacks seguros==.
+## 1. Cómo funciona Git por dentro (más allá de memorizar comandos)
 
 La mayoría de los problemas con Git nacen de pensarlo como un sistema que guarda "diferencias entre archivos". **Git no guarda diffs: guarda snapshots completos comprimidos mediante un grafo acíclico dirigido (DAG) direccionado por contenido.**
 
@@ -240,7 +242,7 @@ Tanto \`git merge\` como \`git rebase\` integran trabajo de otra rama, pero modi
 - **Merge (\`--no-ff\` o fast-forward)**: preserva la topología histórica exacta creando un commit de fusión con dos padres. Es seguro en ramas compartidas porque no cambia hashes existentes.
 - **Rebase (\`git rebase origin/main\`)**: toma los commits exclusivos de tu rama actual, los reproduce uno por uno sobre la punta de \`main\` y genera **nuevos hashes** porque cambió el commit padre.
 
-> **Regla de oro en equipos:** Nunca hagas rebase sobre commits que ya están en \`main\` o en una rama compartida por otras personas. En tu rama de feature personal, usá \`git rebase -i\` para compactar commits de "WIP" en unidades lógicas antes de abrir el Pull Request, y sincronizá con \`git push --force-with-lease\` (nunca \`--force\` a secas, porque \`--force-with-lease\` aborta si alguien más subió cambios remotos que no tenés).
+> [!WARNING] **Regla en equipos:** Nunca hagas rebase sobre commits que ya están en \`main\` o en una rama compartida por otras personas. En tu rama de feature personal, usá \`git rebase -i\` para compactar commits de "WIP" en unidades lógicas antes de abrir el Pull Request, y sincronizá con \`git push --force-with-lease\` (nunca \`--force\` a secas, porque \`--force-with-lease\` aborta si alguien más subió cambios remotos que no tenés).
 
 ### Limpieza quirúrgica con \`rebase -i\` y \`autosquash\`
 
@@ -343,8 +345,10 @@ git push --force-with-lease`,
     estimatedMinutes: 120,
     difficulty: "Intermedio",
     technologies: ["TypeScript"],
-    infographicUrl: null,
-    contentMarkdown: `## 1. Tipado estructural vs nominal y el contrato de compilación
+    infographicUrl: "/images/infographics/typescript-type-system.jpg",
+    contentMarkdown: `
+> [!WARNING] TypeScript verifica contratos en ==tiempo de compilación==; para datos externos de red o formularios, combiná tipos estrictos con validación ==Zod en runtime==.
+## 1. Tipado estructural vs nominal y el contrato de compilación
 
 TypeScript utiliza un **sistema de tipos estructural (duck typing estático)**: dos tipos son compatibles si sus formas coinciden, sin importar cómo se llamen las interfaces. A diferencia de Java o C#, donde el nombre declara la identidad (tipado nominal), en TypeScript \`{ id: string }\` y \`{ id: string }\` son intercambiables salvo que introduzcas *branded types*.
 
@@ -485,8 +489,10 @@ export function getSeatsLimit(rawTier: unknown): number {
     estimatedMinutes: 110,
     difficulty: "Intermedio",
     technologies: ["HTML5", "Tailwind CSS"],
-    infographicUrl: null,
-    contentMarkdown: `## 1. Semántica HTML5 y el Accessibility Tree
+    infographicUrl: "/images/infographics/html-aom-tailwind-v4.jpg",
+    contentMarkdown: `
+> [!TIP] La semántica HTML5 correcta garantiza ==accesibilidad por teclado, navegación asistida y mejor SEO== antes de aplicar estilos con Tailwind CSS v4.
+## 1. Semántica HTML5 y el Accessibility Tree
 
 El navegador no solo construye el DOM y el CSSOM; también genera el **Accessibility Tree (AOM)**, consumido por lectores de pantalla (NVDA, VoiceOver), herramientas de automatización y motores de búsqueda. Usar \`<div onClick={...}>\` en lugar de \`<button type="button">\` rompe cinco comportamientos gratuitos que el navegador ya implementa:
 
@@ -612,8 +618,10 @@ Con \`has-[input:invalid]:border-red-500\` o \`has-[:checked]:bg-emerald-950/30\
     estimatedMinutes: 115,
     difficulty: "Avanzado",
     technologies: ["TypeScript"],
-    infographicUrl: null,
-    contentMarkdown: `## 1. Arquitectura del Event Loop: por qué el orden importa
+    infographicUrl: "/images/infographics/event-loop-async.jpg",
+    contentMarkdown: `
+> [!IMPORTANT] No bloquees el hilo principal con trabajo síncrono intensivo; ==las microtareas (Promises) siempre se ejecutan antes que setTimeout o I/O==.
+## 1. Arquitectura del Event Loop: por qué el orden importa
 
 JavaScript ejecuta código de aplicación en un **único hilo principal** (salvo Web Workers o Worker Threads), pero delega I/O, timers y red al entorno (libuv en Node.js o APIs del navegador). Para entender bugs de timing y bloqueos de UI, tenés que distinguir cuatro estructuras:
 
@@ -774,8 +782,10 @@ export async function fetchJsonWithRetry<T>(
     estimatedMinutes: 130,
     difficulty: "Intermedio",
     technologies: ["React", "TypeScript"],
-    infographicUrl: null,
-    contentMarkdown: `## 1. Modelo mental de React 19 y reconciliación Fiber
+    infographicUrl: "/images/infographics/react-fiber-actions.jpg",
+    contentMarkdown: `
+> [!TIP] Priorizá ==estado derivado en render== y Server Components antes de recurrir a useEffect o librerías externas de estado global.
+## 1. Modelo mental de React 19 y reconciliación Fiber
 
 Un componente de React es una función que transforma estado y props actuales en una descripción de UI (elementos React). React mantiene un árbol paralelo en memoria llamado **árbol de Fiber**, donde cada nodo guarda el estado local, referencias al DOM y prioridad de renderizado.
 
@@ -948,7 +958,9 @@ export function SplitWorkspace({ heavyReportView }: SplitWorkspaceProps) {
     difficulty: "Avanzado",
     technologies: ["Next.js", "React", "TypeScript"],
     infographicUrl: "/images/infographics/rsc-architecture.jpg",
-    contentMarkdown: `## 1. React Server Components (RSC): qué corre dónde
+    contentMarkdown: `
+> [!WARNING] Toda mutación mediante Server Actions o Route Handlers debe validar ==sesión verificada, permisos RBAC y esquema Zod en servidor==.
+## 1. React Server Components (RSC): qué corre dónde
 
 En Next.js App Router, **todos los componentes son Server Components por defecto**. Su código nunca viaja en el bundle JavaScript del navegador: se ejecuta en el servidor (con acceso directo a Drizzle, PostgreSQL, secretos y SDKs privados) y produce un flujo binario/JSON llamado **RSC Payload**.
 
@@ -1117,8 +1129,10 @@ export async function updateProjectStatusAction(input: unknown) {
     estimatedMinutes: 120,
     difficulty: "Avanzado",
     technologies: ["Vitest", "Playwright", "TypeScript", "React"],
-    infographicUrl: null,
-    contentMarkdown: `## 1. Qué testear y cómo evitar suites frágiles
+    infographicUrl: "/images/infographics/testing-pyramid-e2e.jpg",
+    contentMarkdown: `
+> [!IMPORTANT] Priorizá pruebas sobre ==contratos observables del usuario y reglas de dominio== en lugar de detalles internos de implementación.
+## 1. Qué testear y cómo evitar suites frágiles
 
 Un test que se rompe cada vez que renombrás una clase de CSS o refactorizás un hook interno tiene **valor negativo**: frena los refactors y destruye la confianza del equipo. La regla fundamental del testing moderno es: **cuanto más se parezcan tus tests a cómo un usuario real usa tu software, mayor confianza entregan.**
 

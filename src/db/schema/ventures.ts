@@ -34,6 +34,22 @@ export interface VentureMetrics {
   monthlyCostsUsd: number;
 }
 
+export type VentureArchetypeId =
+  | "creator_media"
+  | "saas_software"
+  | "ecommerce_d2c"
+  | "agency_services"
+  | "education_community"
+  | "local_physical"
+  | "custom";
+
+export interface VentureCustomMetric {
+  key: string;
+  label: string;
+  unit?: string;
+  value: number;
+}
+
 export interface VentureChecklistItem {
   id: string;
   label: string;
@@ -54,6 +70,10 @@ export const venture = pgTable(
     founderSkills: text().notNull().default(""),
     capitalAvailable: text().notNull().default("$0"),
     weeklyHours: integer().notNull().default(6),
+    archetype: text().notNull().default("saas_software"),
+    intakeAnswers: jsonb().$type<Record<string, string>>().notNull().default({}),
+    canvasLabels: jsonb().$type<Partial<Record<keyof LeanCanvasData, string>>>().notNull().default({}),
+    customMetrics: jsonb().$type<VentureCustomMetric[]>().notNull().default([]),
     selectedTrack: text().notNull().default("bootstrap_zero"),
     estimatedMonthsToLaunch: integer().notNull().default(3),
     status: text().notNull().default("active"), // "active" | "launched" | "paused"

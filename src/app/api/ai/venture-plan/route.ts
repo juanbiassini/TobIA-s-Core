@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { venture, ventureModule } from "@/db/schema";
 import { generateVenturePlanFallback } from "@/lib/ai/fallback-engine";
 import { generateWithModelFailover } from "@/lib/ai/provider";
+import { VENTURE_ARCHETYPES } from "@/lib/venture-archetypes";
 import { requireApiUser } from "@/lib/session";
 
 export const maxDuration = 60;
@@ -16,6 +17,20 @@ const inputSchema = z.object({
   founderSkills: z.string().max(1000).default(""),
   capitalAvailable: z.string().default("$0"),
   weeklyHours: z.number().min(2).max(60).default(6),
+  archetype: z
+    .enum([
+      "auto",
+      "creator_media",
+      "saas_software",
+      "ecommerce_d2c",
+      "agency_services",
+      "education_community",
+      "local_physical",
+      "custom",
+    ])
+    .optional()
+    .default("auto"),
+  intakeAnswers: z.record(z.string(), z.string().max(500)).optional().default({}),
 });
 
 const planSchema = z.object({
@@ -46,94 +61,19 @@ const planSchema = z.object({
     keyMetrics: z.string(),
     unfairAdvantage: z.string(),
   }),
+  modules: z
+    .array(
+      z.object({
+        orderIndex: z.number().int().min(1).max(7),
+        title: z.string(),
+        objective: z.string(),
+        estimatedHours: z.number().int().min(1).max(40),
+        deliverablePrompt: z.string(),
+        steps: z.array(z.string()).min(2).max(6),
+      }),
+    )
+    .length(7),
 });
-
-const BASE_MODULES = [
-  {
-    orderIndex: 1,
-    title: "1. Validación de Problema y Cliente",
-    objective: "Confirmar que el problema duele de verdad antes de construir o gastar dinero.",
-    estimatedHours: 6,
-    deliverablePrompt: "Subí capturas o resumen de al menos 5–10 entrevistas reales (frases textuales y objeciones).",
-    steps: [
-      "Definir perfil exacto de cliente temprano (early adopter).",
-      "Redactar guion de 5 preguntas sin sesgo (The Mom Test).",
-      "Agendar y completar al menos 5 entrevistas con clientes reales.",
-    ],
-  },
-  {
-    orderIndex: 2,
-    title: "2. Modelo de Negocio y Unit Economics",
-    objective: "Asegurar que cada venta deje margen real y sea sostenible con tu tiempo disponible.",
-    estimatedHours: 4,
-    deliverablePrompt: "Compartí tu precio propuesto, costo estimado por cliente y punto de equilibrio.",
-    steps: [
-      "Definir estructura de precios (suscripción, abono o pago por uso).",
-      "Calcular costo variable por cliente y margen bruto objetivo.",
-      "Documentar hipótesis de adquisición y retención.",
-    ],
-  },
-  {
-    orderIndex: 3,
-    title: "3. MVP y Oferta Mínima Viable",
-    objective: "Crear la versión más simple posible capaz de resolver el problema central hoy.",
-    estimatedHours: 12,
-    deliverablePrompt: "Subí URL o captura de tu landing/MVP o demo del servicio funcionando.",
-    steps: [
-      "Escribir promesa de valor clara en una sola frase.",
-      "Montar landing/oferta + medio de contacto/pago directo.",
-      "Probar el flujo completo con un usuario real externo.",
-    ],
-  },
-  {
-    orderIndex: 4,
-    title: "4. Primeros Clientes y Monetización",
-    objective: "Cerrar las primeras 3 ventas reales (la única validación definitiva).",
-    estimatedHours: 8,
-    deliverablePrompt: "Subí evidencia de propuestas enviadas, respuestas o comprobantes (sin datos privados).",
-    steps: [
-      "Listar 20 contactos o empresas con el perfil exacto.",
-      "Ejecutar oferta fundadora personalizada (cupos limitados).",
-      "Registrar objeciones reales y ajustar el pitch de venta.",
-    ],
-  },
-  {
-    orderIndex: 5,
-    title: "5. Adquisición, Marketing y Contenido",
-    objective: "Construir un canal repetible que traiga oportunidades cada semana.",
-    estimatedHours: 8,
-    deliverablePrompt: "Compartí métricas de tu primer canal (alcance, clics, consultas recibidas).",
-    steps: [
-      "Elegir 1 solo canal principal (no dispersarse en 5 redes).",
-      "Publicar 4 piezas educativas mostrando problemas resueltos.",
-      "Medir tasa de respuesta por cada mensaje o publicación.",
-    ],
-  },
-  {
-    orderIndex: 6,
-    title: "6. Operaciones, Legalidad y Finanzas",
-    objective: "Ordenar cobranzas, impuestos locales, contratos básicos y entrega sin quemarte.",
-    estimatedHours: 6,
-    deliverablePrompt: "Documentá tu flujo de entrega, checklist operativo y control mensual de caja.",
-    steps: [
-      "Separar caja personal de caja del emprendimiento.",
-      "Definir alcance claro y condiciones de entrega para clientes.",
-      "Automatizar las tareas repetitivas que más horas te consumen.",
-    ],
-  },
-  {
-    orderIndex: 7,
-    title: "7. Optimización y Escalado",
-    objective: "Mejorar retención, margen y preparar el próximo ciclo de evolución continua.",
-    estimatedHours: 6,
-    deliverablePrompt: "Presentá métricas del mes, feedback de clientes actuales y 1 experimento de crecimiento.",
-    steps: [
-      "Recolectar testimonios y casos de éxito cuantificables.",
-      "Detectar el mayor cuello de botella en conversión o retención.",
-      "Lanzar el Ciclo 2 de Evolución Perpetua al completar este hito.",
-    ],
-  },
-];
 
 export async function POST(req: Request) {
   const session = await requireApiUser();
@@ -142,7 +82,14 @@ export async function POST(req: Request) {
   const parsed = inputSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return Response.json({ error: "Revisá los datos de tu idea." }, { status: 400 });
 
-  let plan = generateVenturePlanFallback(parsed.data);
+  const fallback = generateVenturePlanFallback(parsed.data);
+  const bp = VENTURE_ARCHETYPES[fallback.archetype];
+  let plan = fallback;
+
+  const intakeLines = Object.entries(parsed.data.intakeAnswers ?? {})
+    .filter(([, v]) => Boolean(v?.trim()))
+    .map(([k, v]) => `- ${k}: ${v}`)
+    .join("\n");
 
   const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate, abortSignal) => {
     const { output } = await generateText({
@@ -150,15 +97,28 @@ export async function POST(req: Request) {
       maxRetries: 0,
       abortSignal,
       output: Output.object({ schema: planSchema }),
-      instructions:
-        'Sos un Director de Venture Builder (YC Startup School + Lean Canvas). Generá 3 rutas realistas (bootstrap_zero, low_capital, accelerated) y un Lean Canvas completo en español adaptados al capital y horas del fundador. Usá exactamente los nombres "Ruta Bootstrap $0", "Ruta Capital Bajo" y "Ruta Acelerada" para los 3 escenarios.',
-      prompt: `Emprendimiento: ${parsed.data.name}\nIdea: ${parsed.data.ideaSummary}\nMercado: ${parsed.data.targetMarket}\nHabilidades: ${parsed.data.founderSkills}\nCapital disponible: ${parsed.data.capitalAvailable}\nHoras por semana: ${parsed.data.weeklyHours}`,
+      instructions: `Sos Director Técnico y Estratégico de Venture Builder. El proyecto pertenece estrictamente al arquetipo "${bp.label}" (${bp.id}). Generá en español formal y técnico:
+1. Exactly 3 escenarios con ids "bootstrap_zero", "low_capital" y "accelerated" (nombres exactos: "Ruta Bootstrap $0", "Ruta Capital Bajo" y "Ruta Acelerada").
+2. Un Canvas estratégico completo de 9 bloques adaptado al vocabulario real de "${bp.label}".
+3. Exactamente 7 módulos accionables (orderIndex 1..7) 100% pertinentes a este tipo de proyecto.
+Regla crítica: si el proyecto es de tipo creador/media/YouTube/streaming, los 7 módulos deben tratar sobre posicionamiento de canal, pilares de contenido, guiones, miniaturas/títulos/CTR, retención (AVD), producción, SEO/distribución y monetización editorial; está estrictamente prohibido generar módulos genéricos de prospección B2B, llamadas en frío o ventas corporativas cuando no correspondan al sector.`,
+      prompt: `Proyecto: ${parsed.data.name}\nTipo de proyecto: ${bp.label}\nDescripción: ${parsed.data.ideaSummary}\nAudiencia/Mercado: ${parsed.data.targetMarket}\nHabilidades previas: ${parsed.data.founderSkills || "No especificadas"}\nCapital inicial: ${parsed.data.capitalAvailable}\nHoras semanales: ${parsed.data.weeklyHours}\nRespuestas de contexto:\n${intakeLines || "- Sin detalles adicionales"}`,
     });
-    if (!output || output.scenarios.length < 3) throw new Error("Incomplete venture plan output");
+    if (!output || output.scenarios.length < 3 || output.modules.length !== 7) {
+      throw new Error("Incomplete domain-adaptive venture plan output");
+    }
     return output;
   });
+
   if (generated?.value) {
-    plan = generated.value;
+    plan = {
+      ...fallback,
+      tagline: generated.value.tagline,
+      estimatedMonthsToLaunch: generated.value.estimatedMonthsToLaunch,
+      scenarios: generated.value.scenarios,
+      leanCanvas: generated.value.leanCanvas,
+      modules: generated.value.modules,
+    };
   }
 
   const ventureId = nanoid();
@@ -174,6 +134,10 @@ export async function POST(req: Request) {
       founderSkills: parsed.data.founderSkills,
       capitalAvailable: parsed.data.capitalAvailable,
       weeklyHours: parsed.data.weeklyHours,
+      archetype: plan.archetype,
+      intakeAnswers: parsed.data.intakeAnswers,
+      canvasLabels: plan.canvasLabels,
+      customMetrics: plan.customMetrics,
       selectedTrack: "bootstrap_zero",
       estimatedMonthsToLaunch: plan.estimatedMonthsToLaunch,
       status: "active",
@@ -185,18 +149,22 @@ export async function POST(req: Request) {
   const modules = await db
     .insert(ventureModule)
     .values(
-      BASE_MODULES.map((m) => ({
+      plan.modules.map((m, idx) => ({
         id: nanoid(),
         ventureId,
-        orderIndex: m.orderIndex,
+        orderIndex: idx + 1,
         cycleNumber: 1,
         isEvolutionCycle: false,
         title: m.title,
         objective: m.objective,
         estimatedHours: m.estimatedHours,
-        status: m.orderIndex === 1 ? "in_progress" : "pending",
+        status: idx === 0 ? "in_progress" : "pending",
         deliverablePrompt: m.deliverablePrompt,
-        actionSteps: m.steps.map((label, idx) => ({ id: `${m.orderIndex}-${idx + 1}`, label, done: false })),
+        actionSteps: m.steps.map((label, sIdx) => ({
+          id: `${idx + 1}-${sIdx + 1}`,
+          label,
+          done: false,
+        })),
       })),
     )
     .returning();

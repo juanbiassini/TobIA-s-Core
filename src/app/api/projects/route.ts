@@ -63,6 +63,15 @@ export async function PATCH(req: Request) {
   const parsed = patchSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return Response.json({ error: "Datos inválidos" }, { status: 400 });
 
+  const autoFeatured =
+    parsed.data.featuredInPortfolio !== undefined
+      ? parsed.data.featuredInPortfolio
+      : parsed.data.status === "in_progress" || parsed.data.status === "completed"
+        ? true
+        : parsed.data.status === "pending"
+          ? false
+          : undefined;
+
   const [updated] = await db
     .update(userProject)
     .set({
@@ -72,9 +81,7 @@ export async function PATCH(req: Request) {
       }),
       ...(parsed.data.repoUrl !== undefined && { repoUrl: parsed.data.repoUrl || null }),
       ...(parsed.data.demoUrl !== undefined && { demoUrl: parsed.data.demoUrl || null }),
-      ...(parsed.data.featuredInPortfolio !== undefined && {
-        featuredInPortfolio: parsed.data.featuredInPortfolio,
-      }),
+      ...(autoFeatured !== undefined && { featuredInPortfolio: autoFeatured }),
       ...(parsed.data.architectureSummary !== undefined && {
         architectureSummary: parsed.data.architectureSummary,
       }),

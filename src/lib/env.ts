@@ -37,8 +37,12 @@ const serverSchema = z.object({
   BETTER_AUTH_URL: z.string().url().optional(),
   GITHUB_CLIENT_ID: z.string().optional(),
   GITHUB_CLIENT_SECRET: z.string().optional(),
+  AUTH_GITHUB_ID: z.string().optional(),
+  AUTH_GITHUB_SECRET: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+  AUTH_GOOGLE_ID: z.string().optional(),
+  AUTH_GOOGLE_SECRET: z.string().optional(),
 
   // BYOK encryption — 32 bytes, base64 encoded (openssl rand -base64 32)
   ENCRYPTION_KEY: z.string().min(40).default("ZGV2LW9ubHktZW5jcnlwdGlvbi1rZXktMzJieXRlcyE="),
@@ -51,9 +55,10 @@ const serverSchema = z.object({
   AI_MODEL_PRO: z.string().default("gemini-4-hydrogen"),
   AI_MODEL_EMBEDDING: z.string().default("gemini-embedding-001"),
 
-  // Email (Resend)
+  // Email (Resend) + optional site owner signup notification
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("TobIA's Core <onboarding@resend.dev>"),
+  OWNER_NOTIFY_EMAIL: z.string().optional(),
 
   // Object storage (Cloudflare R2 / any S3-compatible). Falls back to local disk / inline data URL.
   S3_ENDPOINT: z.string().optional(),
@@ -73,6 +78,28 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
+export function getGithubOAuthConfig(): { clientId: string; clientSecret: string } | null {
+  const clientId =
+    cleanEnvSecret(process.env.GITHUB_CLIENT_ID ?? env.GITHUB_CLIENT_ID) ??
+    cleanEnvSecret(process.env.AUTH_GITHUB_ID ?? env.AUTH_GITHUB_ID);
+  const clientSecret =
+    cleanEnvSecret(process.env.GITHUB_CLIENT_SECRET ?? env.GITHUB_CLIENT_SECRET) ??
+    cleanEnvSecret(process.env.AUTH_GITHUB_SECRET ?? env.AUTH_GITHUB_SECRET);
+  if (!clientId || !clientSecret) return null;
+  return { clientId, clientSecret };
+}
+
+export function getGoogleOAuthConfig(): { clientId: string; clientSecret: string } | null {
+  const clientId =
+    cleanEnvSecret(process.env.GOOGLE_CLIENT_ID ?? env.GOOGLE_CLIENT_ID) ??
+    cleanEnvSecret(process.env.AUTH_GOOGLE_ID ?? env.AUTH_GOOGLE_ID);
+  const clientSecret =
+    cleanEnvSecret(process.env.GOOGLE_CLIENT_SECRET ?? env.GOOGLE_CLIENT_SECRET) ??
+    cleanEnvSecret(process.env.AUTH_GOOGLE_SECRET ?? env.AUTH_GOOGLE_SECRET);
+  if (!clientId || !clientSecret) return null;
+  return { clientId, clientSecret };
+}
+
 export function getPlatformGeminiApiKey(): string | undefined {
   return (
     cleanEnvSecret(process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? env.GOOGLE_GENERATIVE_AI_API_KEY) ??
@@ -89,9 +116,18 @@ export function getEmailFrom(): string {
   return cleanEnvSecret(process.env.EMAIL_FROM ?? env.EMAIL_FROM) ?? "TobIA's Core <onboarding@resend.dev>";
 }
 
+export function getOwnerNotifyEmail(): string | undefined {
+  const v = cleanEnvSecret(process.env.OWNER_NOTIFY_EMAIL ?? env.OWNER_NOTIFY_EMAIL);
+  return v && v.includes("@") ? v : undefined;
+}
+
 export const features = {
-  github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
-  google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+  get github() {
+    return Boolean(getGithubOAuthConfig());
+  },
+  get google() {
+    return Boolean(getGoogleOAuthConfig());
+  },
   get ai() {
     return Boolean(getPlatformGeminiApiKey());
   },

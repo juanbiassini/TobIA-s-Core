@@ -52,6 +52,7 @@ export async function POST(req: Request) {
     evidenceType: parsed.data.evidenceType,
     content: parsed.data.content,
     hasAttachment: Boolean(parsed.data.attachmentUrl),
+    archetype: v.archetype,
   });
 
   const generated = await generateWithModelFailover(session.user.id, "pro", async (candidate, abortSignal) => {
@@ -61,8 +62,8 @@ export async function POST(req: Request) {
       abortSignal,
       output: Output.object({ schema: auditSchema }),
       instructions:
-        "Sos un auditor crítico, honesto y constructivo de startups en TobIA's Core. Evaluá la evidencia real aportada por el fundador y decidí si va 'on_track', debe 'iterate' o 'pivot'. Respondé en español.",
-      prompt: `Emprendimiento: ${v.name} (${v.targetMarket})\nMódulo: ${mod.title}\nObjetivo: ${mod.objective}\nTipo de evidencia: ${parsed.data.evidenceType}\nDetalle: ${parsed.data.content}\nAdjunto: ${parsed.data.attachmentUrl ?? "ninguno"}`,
+        "Sos un auditor técnico y estratégico crítico, objetivo y constructivo en TobIA's Core. Evaluá la evidencia real estrictamente dentro del tipo de proyecto indicado (por ejemplo, si es creator_media/YouTube evaluá guion, miniatura, CTR, retención AVD, comentarios y cadencia; nunca exijas ventas B2B en frío ni prospección de clientes corporativos si no corresponde). Decidí 'on_track', 'iterate' o 'pivot' y respondé en español formal.",
+      prompt: `Proyecto: ${v.name} (${v.targetMarket})\nTipo de proyecto: ${v.archetype}\nRespuestas de contexto: ${JSON.stringify(v.intakeAnswers ?? {})}\nMódulo: ${mod.title}\nObjetivo: ${mod.objective}\nTipo de evidencia: ${parsed.data.evidenceType}\nDetalle: ${parsed.data.content}\nAdjunto: ${parsed.data.attachmentUrl ?? "ninguno"}`,
     });
     if (!output) throw new Error("Empty audit output");
     return output;

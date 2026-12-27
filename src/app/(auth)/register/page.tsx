@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Eye, EyeOff, Loader2, X } from "lucide-react";
-import { toast } from "sonner";
 import { TechIcon } from "@/components/common/tech-icon";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,42 +16,56 @@ import { cn } from "@/lib/utils";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
   const [acceptedTerms, setAcceptedTerms] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-  const [oauth, setOauth] = React.useState<{ github: boolean; google: boolean }>({ github: false, google: false });
+  const [touched, setTouched] = React.useState({ name: false, email: false, password: false });
+  const [oauth, setOauth] = React.useState<{ loaded: boolean; github: boolean; google: boolean }>({
+    loaded: false,
+    github: false,
+    google: false,
+  });
 
   React.useEffect(() => {
     fetch("/api/settings/auth-status")
       .then((r) => r.json())
       .then((d: { github?: boolean; google?: boolean }) =>
-        setOauth({ github: Boolean(d.github), google: Boolean(d.google) }),
+        setOauth({ loaded: true, github: Boolean(d.github), google: Boolean(d.google) }),
       )
-      .catch(() => undefined);
+      .catch(() => setOauth({ loaded: true, github: false, google: false }));
   }, []);
 
   const strength = evaluatePasswordStrength(password);
+  const emailInvalid = touched.email && email.length > 0 && !isValidEmailFormat(email.trim());
+  const passwordInvalid = touched.password && password.length > 0 && !strength.isValid;
+  const hasAnyOAuth = oauth.github || oauth.google;
 
   const handleOAuth = async (provider: "github" | "google") => {
-    if (!oauth[provider]) {
-      toast.info(
-        "El acceso rápido con GitHub/Google es opcional y no está activo aún. Ingresá directamente con tu correo y contraseña.",
-      );
-      return;
-    }
-    await authClient.signIn.social({ provider, callbackURL: "/onboarding" });
+    await authClient.signIn.social({
+      provider,
+      callbackURL: "/dashboard",
+      newUserCallbackURL: "/onboarding",
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setTouched({ name: true, email: true, password: true });
 
+    const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
+
+    if (cleanName.length < 2) {
+      setErrorMsg("Ingresá tu nombre completo o nombre profesional.");
+      return;
+    }
     if (!isValidEmailFormat(cleanEmail)) {
-      setErrorMsg("Ingresá un correo electrónico válido.");
+      setErrorMsg("Ingresá un correo electrónico válido (ejemplo: nombre@dominio.com).");
       return;
     }
     if (isDisposableEmail(cleanEmail)) {
@@ -60,7 +73,7 @@ export default function RegisterPage() {
       return;
     }
     if (!strength.isValid) {
-      setErrorMsg("La contraseña debe cumplir los 5 requisitos de seguridad.");
+      setErrorMsg("La contraseña debe cumplir los 5 requisitos de seguridad indicados.");
       return;
     }
     if (!acceptedTerms) {
@@ -70,19 +83,18 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      const derivedName = cleanEmail.split("@")[0].replace(/[._-]+/g, " ");
       const res = await authClient.signUp.email({
+        name: cleanName,
         email: cleanEmail,
         password,
-        name: derivedName || "Builder",
-        callbackURL: "/onboarding",
       });
       if (res.error) {
-        setErrorMsg(res.error.message || "No pudimos crear tu cuenta. Verificá los datos.");
+        setErrorMsg(res.error.message || "No pudimos crear la cuenta. Verificá los datos ingresados.");
         return;
       }
-      router.push("/onboarding");
-      router.refresh();
+
+      // Mandatory email verification flow: never log in directly after registration
+      router.push(`/verify-email?email=${encodeURIComponent(cleanEmail)}`);
     } catch {
       setErrorMsg("No pudimos completar el registro. Intentá nuevamente.");
     } finally {
@@ -96,58 +108,112 @@ export default function RegisterPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1.5">
-        <h1 className="text-2xl font-bold tracking-tight">Creá tu cuenta en segundos</h1>
+        <h1 className="font-heading text-2xl font-bold tracking-tight">Crear cuenta</h1>
         <p className="text-sm text-muted-foreground">
-          Empezá gratis tu ruta Full-Stack &amp; Applied AI y personalizá tu perfil al ingresar.
+          Registrá tu acceso a TobIA&apos;s Core. Deberás confirmar tu correo antes del primer inicio de sesión.
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Button type="button" variant="outline" onClick={() => handleOAuth("github")} className="w-full gap-2">
-          <TechIcon name="github" size={16} colored={false} />
-          Continuar con GitHub
-        </Button>
-        <Button type="button" variant="outline" onClick={() => handleOAuth("google")} className="w-full gap-2">
-          <TechIcon name="google" size={16} />
-          Continuar con Google
-        </Button>
-      </div>
+      {hasAnyOAuth ? (
+        <>
+          <div className={cn("grid gap-3", oauth.github && oauth.google ? "grid-cols-2" : "grid-cols-1")}>
+            {oauth.github ? (
+              <Button type="button" variant="outline" onClick={() => handleOAuth("github")} className="w-full gap-2">
+                <TechIcon name="github" size={16} colored={false} />
+                Continuar con GitHub
+              </Button>
+            ) : null}
+            {oauth.google ? (
+              <Button type="button" variant="outline" onClick={() => handleOAuth("google")} className="w-full gap-2">
+                <TechIcon name="google" size={16} />
+                Continuar con Google
+              </Button>
+            ) : null}
+          </div>
 
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t border-border" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-background px-2 text-muted-foreground">o registrate con email</span>
-        </div>
-      </div>
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-border" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-background px-2 text-muted-foreground">o registrate con correo</span>
+            </div>
+          </div>
+        </>
+      ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <div>
+          <Label htmlFor="register-name">Nombre completo</Label>
+          <Input
+            id="register-name"
+            name="name"
+            type="text"
+            autoComplete="name"
+            enterKeyHint="next"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+            placeholder="Alex Rivera"
+            className="mt-1.5"
+            aria-invalid={touched.name && name.trim().length > 0 && name.trim().length < 2}
+            required
+          />
+        </div>
+
         <div>
           <Label htmlFor="register-email">Correo electrónico</Label>
+          <span id="register-email-hint" className="mt-0.5 block text-[11px] text-muted-foreground">
+            Formato: nombre@dominio.com (recibirás enlace y código de verificación).
+          </span>
           <Input
             id="register-email"
+            name="email"
             type="email"
-            autoComplete="email"
+            autoComplete="username"
+            spellCheck={false}
+            enterKeyHint="next"
+            aria-describedby="register-email-hint"
+            aria-invalid={emailInvalid}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="tu@correo.com"
-            className="mt-1.5"
+            onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+            placeholder="nombre@dominio.com"
+            className={cn("mt-1.5", emailInvalid && "border-destructive")}
             required
           />
         </div>
 
         <div>
           <Label htmlFor="register-password">Contraseña</Label>
-          <div className="relative mt-1.5">
+          <div id="register-password-rules" className="mt-1 mb-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+            {[
+              { ok: strength.checks.minLength, label: "10+ caracteres" },
+              { ok: strength.checks.hasUpper, label: "Mayúscula (A–Z)" },
+              { ok: strength.checks.hasLower, label: "Minúscula (a–z)" },
+              { ok: strength.checks.hasNumber, label: "Número (0–9)" },
+              { ok: strength.checks.hasSymbol, label: "Símbolo (#$%)" },
+            ].map((rule) => (
+              <span key={rule.label} className={cn("inline-flex items-center gap-0.5", rule.ok && "text-emerald-500 dark:text-emerald-400")}>
+                {rule.ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                {rule.label}
+              </span>
+            ))}
+          </div>
+          <div className="relative">
             <Input
               id="register-password"
+              name="new-password"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
+              enterKeyHint="done"
+              aria-describedby="register-password-rules"
+              aria-invalid={passwordInvalid}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              onBlur={() => setTouched((t) => ({ ...t, password: true }))}
               placeholder="Mínimo 10 caracteres"
-              className="pr-10"
+              className={cn("pr-10", passwordInvalid && "border-destructive")}
               required
             />
             <button
@@ -160,7 +226,7 @@ export default function RegisterPage() {
             </button>
           </div>
 
-          <div className="mt-2.5 space-y-2">
+          <div className="mt-2 space-y-1">
             <div className="flex gap-1">
               {[1, 2, 3, 4, 5].map((lvl) => (
                 <span
@@ -172,23 +238,7 @@ export default function RegisterPage() {
                 />
               ))}
             </div>
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>Seguridad: {strength.label}</span>
-              <span className="flex flex-wrap gap-2">
-                {[
-                  { ok: strength.checks.minLength, label: "10+" },
-                  { ok: strength.checks.hasUpper, label: "A–Z" },
-                  { ok: strength.checks.hasLower, label: "a–z" },
-                  { ok: strength.checks.hasNumber, label: "0–9" },
-                  { ok: strength.checks.hasSymbol, label: "#$%" },
-                ].map((rule) => (
-                  <span key={rule.label} className={cn("inline-flex items-center gap-0.5", rule.ok && "text-emerald-400")}>
-                    {rule.ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
-                    {rule.label}
-                  </span>
-                ))}
-              </span>
-            </div>
+            <p className="text-[11px] text-muted-foreground">Fortaleza: {strength.label}</p>
           </div>
         </div>
 
@@ -220,12 +270,12 @@ export default function RegisterPage() {
 
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-          Crear cuenta y continuar
+          Crear cuenta
         </Button>
       </form>
 
       <p className="text-center text-sm text-muted-foreground">
-        ¿Ya tenés cuenta?{" "}
+        ¿Ya tenés una cuenta?{" "}
         <Link href="/login" className="font-semibold text-primary hover:underline">
           Iniciar sesión
         </Link>

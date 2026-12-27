@@ -73,7 +73,7 @@ const CORE_ECOSYSTEM = [
   },
   {
     icon: FileText,
-    title: "Portafolio de Élite & CV ATS 1 Carilla",
+    title: "Portafolio Técnico Público & CV ATS en 1 Página",
     desc: "Sincronizá tus proyectos reales en un sitio público compartible (/p/usuario) y exportá tu CV optimizado en PDF exacto de una página.",
   },
   {
@@ -89,7 +89,7 @@ const CORE_ECOSYSTEM = [
   {
     icon: BookOpen,
     title: "Curador RAG & Actualizaciones Delta",
-    desc: "Consultá documentación oficial indexada en pgvector y consumí solo las novedades de cada framework sin rehacer el curso.",
+    desc: "Consultá documentación oficial indexada en pgvector y revisá únicamente los cambios técnicos relevantes de cada framework sin rehacer el curso.",
   },
 ];
 
@@ -109,40 +109,41 @@ export default function LandingPage() {
                 Edición 2026–2027 · Full-Stack, IA Aplicada &amp; Ventures
               </div>
 
-              <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
-                Formate como ingeniero de élite, construí tu portafolio y lanzá proyectos reales.
+              <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem] lg:leading-[1.08]">
+                Ingeniería Full-Stack, IA aplicada y ejecución técnica{" "}
+                <span className="font-serif font-medium italic text-sky-400">en un solo entorno.</span>
               </h1>
 
               <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-                <strong className="text-foreground">TobIA&apos;s Core</strong> reúne en un solo espacio un bootcamp
-                técnico profundo y autocontenido, un laboratorio con revisión de código por IA, un portafolio público
-                listo para reclutadores y un estudio guiado para crear emprendimientos sostenibles.
+                <strong className="text-foreground">TobIA&apos;s Core</strong> integra un plan de estudio semanal
+                adaptable, un laboratorio con revisión automatizada de código, un portafolio público verificable y un
+                espacio estructurado para diseñar y validar proyectos independientes.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button size="lg" asChild className="h-12 px-6 text-base font-semibold shadow-lg shadow-primary/25">
                   <Link href="/register" data-testid="hero-cta-start">
-                    Empieza ya
+                    Crear cuenta
                     <ArrowRight className="ml-2 h-4 w-4" />
                   </Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild className="h-12 px-6 text-base">
-                  <Link href="/program">Ver programa 2027</Link>
+                  <Link href="/program">Explorar programa técnico</Link>
                 </Button>
               </div>
 
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  5 Fases · 24 Semanas
+                  5 Fases · Plan semanal adaptable
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  6 Proyectos reales desde el Día 0
+                  6 Proyectos con casos de estudio
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  CV PDF ATS de 1 carilla
+                  CV PDF ATS de 1 página
                 </span>
               </div>
             </div>
@@ -155,6 +156,7 @@ export default function LandingPage() {
                   width={1200}
                   height={675}
                   priority
+                  fetchPriority="high"
                   className="h-auto w-full object-cover"
                 />
                 <div className="flex items-center justify-between border-t border-border/70 bg-card/95 px-5 py-3 text-xs">
@@ -260,6 +262,7 @@ export default function LandingPage() {
                       alt={phase.title}
                       width={480}
                       height={270}
+                      loading="lazy"
                       className="h-full w-full object-cover"
                     />
                     <span className="absolute top-2.5 left-2.5 rounded-md bg-[#0B1120]/85 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-400 backdrop-blur">
@@ -286,7 +289,7 @@ export default function LandingPage() {
           <div className="grid items-center gap-10 lg:grid-cols-2">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-primary">El Taller + El Acelerador</p>
-              <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+              <h2 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">
                 Revisión de PRs y Auditoría de Código generado por IA
               </h2>
               <p className="mt-4 text-sm leading-7 text-muted-foreground sm:text-base">
@@ -297,15 +300,15 @@ export default function LandingPage() {
                 <li className="flex items-start gap-2.5">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
                   <span>
-                    <strong>AI Code Reviewer:</strong> feedback exigente sobre tipado, OWASP Top 10, complejidad y
+                    <strong>AI Code Reviewer:</strong> feedback técnico sobre tipado, OWASP Top 10, complejidad y
                     arquitectura.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <Bot className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
                   <span>
-                    <strong>Auditoría de Código IA:</strong> ejercicios con bugs sutiles sembrados a propósito para
-                    entrenar tu criterio senior.
+                    <strong>Auditoría de Código IA:</strong> ejercicios con defectos sutiles sembrados para entrenar
+                    revisión rigurosa de código en producción.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
@@ -349,12 +352,12 @@ export default function LandingPage() {
             <div className="rounded-2xl border border-border bg-card p-7">
               <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
                 <BriefcaseBusiness className="h-4 w-4" />
-                Portafolio Público Exportable
+                Portafolio Público Compartible
               </div>
-              <h3 className="mt-3 text-2xl font-bold tracking-tight">Tu carta de presentación ante el mundo IT</h3>
+              <h3 className="mt-3 font-display text-2xl font-bold tracking-tight">Tu perfil técnico verificable</h3>
               <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                Cada proyecto aprobado y cada insignia verificada se sincronizan automáticamente con tu sitio personal
-                público (`/p/tu-usuario`) y con tu CV descargable en PDF de exactamente una carilla formato ATS.
+                Cada proyecto en curso o completado y cada evaluación aprobada se reflejan con total fidelidad en tu
+                URL pública (`/p/tu-usuario`), accesible sin iniciar sesión, junto con tu CV PDF ATS de una página.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Button asChild>
@@ -376,20 +379,20 @@ export default function LandingPage() {
                 <AlisBookIcon size={48} pulse />
                 <div>
                   <span className="text-xs font-semibold uppercase tracking-wider text-sky-400">
-                    Asistente Global Omnipresente
+                    Asistente Técnico Global
                   </span>
-                  <h3 className="text-2xl font-bold tracking-tight">Conocé a Alis</h3>
+                  <h3 className="font-display text-2xl font-bold tracking-tight">Alis · Guía Socrática</h3>
                 </div>
               </div>
               <p className="mt-4 text-sm leading-6 text-muted-foreground">
-                Tu mentora con voz propia, presencia arrastrable y chat contextual al final de cada lección y módulo de
-                emprendimiento. Responde consultas en tiempo real con búsqueda web y en tareas aplica{" "}
-                <strong className="text-foreground">Modo Socrático Anti-Spoiler</strong>: te guía paso a paso para que
-                aprendas de verdad.
+                Asistente contextual por texto y voz disponible en cada lección y módulo de emprendimiento. Consulta
+                documentación técnica actualizada y aplica{" "}
+                <strong className="text-foreground">Modo Socrático Anti-Spoiler</strong> para orientarte paso a paso sin
+                reemplazar tu criterio ni entregar soluciones completas sin análisis previo.
               </p>
               <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 p-3.5 text-xs leading-5 text-foreground/90">
-                &ldquo;No es buena idea darte toda la solución de golpe porque perderías lo mejor del aprendizaje. ¡Vamos
-                juntos paso a paso! Contame qué entrada recibe tu función.&rdquo;
+                &ldquo;No es buena idea darte la solución completa sin analizar el problema primero. Avanzaremos paso a
+                paso: ¿qué contrato de entrada y salida necesita tu función?&rdquo;
               </div>
             </div>
           </div>
@@ -405,6 +408,7 @@ export default function LandingPage() {
                   alt="Estudio de Emprendimientos TobIA's Core"
                   width={960}
                   height={540}
+                  loading="lazy"
                   className="h-auto w-full object-cover"
                 />
               </div>
@@ -412,22 +416,23 @@ export default function LandingPage() {
             <div className="lg:col-span-6">
               <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-400">
                 <TrendingUp className="h-4 w-4" />
-                Venture Builder Continuo
+                Venture Builder Adaptativo
               </div>
-              <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-                Creá y hacé crecer emprendimientos reales desde \$0
+              <h2 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+                Planes operativos adaptados a cada tipo de proyecto
               </h2>
               <p className="mt-4 text-sm leading-7 text-muted-foreground sm:text-base">
-                Gestioná múltiples ideas en paralelo. TobIA&apos;s Core arma planes multi-escenario (
-                <strong className="text-foreground">Bootstrap \$0</strong>,{" "}
+                Gestioná múltiples iniciativas en paralelo: software SaaS, canal de contenido/YouTube, e-commerce,
+                agencia, comunidad educativa o negocio físico. El asistente formula preguntas específicas, construye tres
+                escenarios (<strong className="text-foreground">Bootstrap \$0</strong>,{" "}
                 <strong className="text-foreground">Capital Bajo</strong> y{" "}
-                <strong className="text-foreground">Ruta Acelerada</strong>), divide el camino en 7 módulos ejecutables,
-                audita tus evidencias reales y habilita ciclos continuos de evolución sin fecha de vencimiento.
+                <strong className="text-foreground">Ruta Acelerada</strong>) y genera 7 módulos con métricas y canvas
+                propios de tu sector.
               </p>
               <div className="mt-7">
                 <Button size="lg" asChild>
                   <Link href="/register">
-                    Empieza ya gratis
+                    Comenzar programa
                     <ArrowRight className="ml-2 h-4 w-4" />
                   </Link>
                 </Button>
@@ -439,16 +444,17 @@ export default function LandingPage() {
         {/* FINAL CTA */}
         <section className="border-t border-border/60 bg-gradient-to-b from-primary/10 to-background py-20 text-center">
           <div className="mx-auto max-w-2xl px-4">
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              Tu carrera IT y tus proyectos merecen infraestructura de nivel senior
+            <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+              Entorno estructurado para formación técnica y proyectos propios
             </h2>
             <p className="mt-4 text-muted-foreground">
-              Creá tu cuenta en menos de 15 segundos, personalizá tu ritmo semanal y desbloqueá tu primer módulo hoy.
+              Registrá tu cuenta, verificá tu correo electrónico, configurá tu compromiso semanal y avanzá a tu ritmo
+              por cada módulo.
             </p>
             <div className="mt-8 flex justify-center gap-3">
               <Button size="lg" asChild className="h-12 px-8 text-base font-semibold">
                 <Link href="/register">
-                  Empieza ya
+                  Crear cuenta
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>

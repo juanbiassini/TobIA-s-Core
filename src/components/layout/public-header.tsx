@@ -44,7 +44,7 @@ export function PublicHeader() {
           </Button>
           <Button asChild className="bg-primary text-primary-foreground shadow-sm shadow-primary/30 hover:bg-primary/90">
             <Link href="/register">
-              Empieza ya
+              Crear cuenta
               <ArrowRight className="ml-1.5 h-4 w-4" />
             </Link>
           </Button>
@@ -85,7 +85,7 @@ export function PublicHeader() {
               </Button>
               <Button asChild>
                 <Link href="/register" onClick={() => setOpen(false)}>
-                  Empieza ya
+                  Crear cuenta
                 </Link>
               </Button>
             </div>

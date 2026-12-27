@@ -43,16 +43,17 @@ export interface CvData {
   certifications: string[];
   rawImportedText?: string;
   lastOptimizedAt?: string;
+  showPhotoInPdf?: boolean;
 }
 
 export const userProfile = pgTable("user_profile", {
   userId: text()
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
-  alias: text().notNull().default("Builder"),
-  headline: text().notNull().default("Full-Stack & Applied AI Engineer"),
+  alias: text().notNull().default("Estudiante"),
+  headline: text().notNull().default("Desarrollador de Software en Formación"),
   targetRole: text().notNull().default("Full Stack"),
-  experienceLevel: text().notNull().default("Estudiante universitario"),
+  experienceLevel: text().notNull().default("Formación Técnica o Académica"),
   weeklyHours: integer().notNull().default(12),
   country: text().notNull().default("Uruguay"),
   bio: text().notNull().default(""),
@@ -60,6 +61,10 @@ export const userProfile = pgTable("user_profile", {
   socialLinks: jsonb().$type<SocialLinks>().notNull().default({}),
   isPortfolioPublic: boolean().notNull().default(true),
   cvData: jsonb().$type<CvData>(),
+  currentStreak: integer().notNull().default(0),
+  longestStreak: integer().notNull().default(0),
+  lastStreakDate: text(),
+  activeDaysHistory: jsonb().$type<string[]>().notNull().default([]),
   updatedAt: timestamp({ withTimezone: true })
     .notNull()
     .defaultNow()

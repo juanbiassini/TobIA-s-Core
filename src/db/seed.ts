@@ -174,6 +174,11 @@ async function main() {
 
   // 8. Public Showcase Portfolio ("demo-architect") — generic demo profile, zero personal data
   const demoUserId = "demo-architect-user";
+  const demoStreakHistory = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() - (6 - i));
+    return d.toISOString().slice(0, 10);
+  });
   await db
     .insert(schema.user)
     .values({
@@ -183,9 +188,18 @@ async function main() {
       emailVerified: true,
       username: "demo-architect",
       onboardingCompleted: true,
-      image: "/images/brand/phoenix-logo.jpg",
+      image: "/images/brand/demo-architect-avatar.jpg",
     })
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: schema.user.id,
+      set: {
+        name: "Alex Rivera",
+        emailVerified: true,
+        username: "demo-architect",
+        onboardingCompleted: true,
+        image: "/images/brand/demo-architect-avatar.jpg",
+      },
+    });
 
   await db
     .insert(schema.userProfile)
@@ -194,12 +208,16 @@ async function main() {
       alias: "Alex",
       headline: "Full-Stack & Applied AI Engineer",
       targetRole: "AI Engineer",
-      experienceLevel: "Semi-Senior/Transición",
+      experienceLevel: "Semi-Senior / Transición de Stack",
       weeklyHours: 16,
       country: "Uruguay",
       bio: "Ingeniero Full-Stack enfocado en arquitecturas Next.js App Router, PostgreSQL/pgvector, sistemas RAG evaluados y productos SaaS listos para producción.",
-      avatarUrl: "/images/brand/phoenix-logo.jpg",
+      avatarUrl: "/images/brand/demo-architect-avatar.jpg",
       isPortfolioPublic: true,
+      currentStreak: 14,
+      longestStreak: 21,
+      lastStreakDate: new Date().toISOString().slice(0, 10),
+      activeDaysHistory: demoStreakHistory,
       socialLinks: {
         github: "https://github.com/tobiascore-demo",
         linkedin: "https://linkedin.com/in/tobiascore-demo",
@@ -278,25 +296,42 @@ async function main() {
         ],
       },
     })
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: schema.userProfile.userId,
+      set: {
+        alias: "Alex",
+        headline: "Full-Stack & Applied AI Engineer",
+        targetRole: "AI Engineer",
+        experienceLevel: "Semi-Senior / Transición de Stack",
+        weeklyHours: 16,
+        country: "Uruguay",
+        bio: "Ingeniero Full-Stack enfocado en arquitecturas Next.js App Router, PostgreSQL/pgvector, sistemas RAG evaluados y productos SaaS listos para producción.",
+        avatarUrl: "/images/brand/demo-architect-avatar.jpg",
+        isPortfolioPublic: true,
+        currentStreak: 14,
+        longestStreak: 21,
+        lastStreakDate: new Date().toISOString().slice(0, 10),
+        activeDaysHistory: demoStreakHistory,
+      },
+    });
 
   const demoProjects = [
     {
       id: "demo-proj-tobias-core",
       userId: demoUserId,
       bootcampProjectId: null,
-      slug: "tobias-core-platform",
-      title: "TobIA's Core — Ecosistema EdTech & Venture Builder IA",
+      slug: "corestack-architecture",
+      title: "CoreStack Architecture — Plataforma Modular SaaS & RAG",
       tagline:
-        "Plataforma SaaS full-stack con Skill Tree interactivo, RAG en pgvector, tutor socrático por voz, CV ATS en 1 carilla y estudio de emprendimientos.",
+        "Referencia técnica full-stack con búsqueda híbrida en pgvector, asistente socrático, exportación CV ATS en 1 página y panel de métricas.",
       description:
         "Arquitectura monolito modular con Next.js 16 App Router, Better Auth (OAuth, OTP, 2FA TOTP), cifrado BYOK AES-256-GCM y Vercel AI SDK v7.",
       status: "completed",
       isExternal: true,
       featuredInPortfolio: true,
       stack: ["Next.js", "TypeScript", "PostgreSQL", "pgvector", "Drizzle ORM", "Docker", "Tailwind CSS"],
-      repoUrl: "https://github.com/juanbiassini/TobIA-s-Core",
-      demoUrl: "https://tobiascore.dev",
+      repoUrl: "https://github.com/tobiascore-demo/corestack-architecture",
+      demoUrl: "https://corestack-demo.tobiascore.dev",
       architectureSummary:
         "Monolito modular tipado de extremo a extremo, índice HNSW sobre embeddings de 768 dimensiones, autenticación con rate limiting persistido en PostgreSQL y fallback determinístico resiliente.",
       completedAt: new Date(),
@@ -338,7 +373,25 @@ async function main() {
   ];
 
   for (const dp of demoProjects) {
-    await db.insert(schema.userProject).values(dp).onConflictDoNothing();
+    await db
+      .insert(schema.userProject)
+      .values(dp)
+      .onConflictDoUpdate({
+        target: schema.userProject.id,
+        set: {
+          slug: dp.slug,
+          title: dp.title,
+          tagline: dp.tagline,
+          description: dp.description,
+          status: dp.status,
+          isExternal: dp.isExternal,
+          featuredInPortfolio: dp.featuredInPortfolio,
+          stack: dp.stack,
+          repoUrl: dp.repoUrl,
+          demoUrl: dp.demoUrl,
+          architectureSummary: dp.architectureSummary,
+        },
+      });
   }
 
   console.log(
