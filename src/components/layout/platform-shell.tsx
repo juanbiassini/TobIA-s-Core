@@ -7,8 +7,10 @@ import {
   BookMarked,
   BookOpen,
   CalendarRange,
+  ChevronDown,
   ChevronRight,
   Code2,
+  Copy,
   ExternalLink,
   FileText,
   FolderGit2,
@@ -25,9 +27,9 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { AlisFloatingWidget } from "@/components/alis/alis-floating-widget";
 import { PhoenixLogo } from "@/components/brand/phoenix-logo";
-import { CopyPortfolioButton } from "@/components/common/copy-portfolio-button";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { StreakBadge } from "@/components/layout/streak-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -42,6 +44,15 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { authClient } from "@/lib/auth-client";
 import type { StreakState } from "@/lib/streak";
 import { cn } from "@/lib/utils";
@@ -82,11 +93,10 @@ const NAV_GROUPS = [
     ],
   },
   {
-    title: "Proyectos & Cuenta",
+    title: "Emprendimiento & Programa",
     items: [
       { href: "/ventures", label: "Venture Builder", icon: Rocket },
       { href: "/program", label: "Programa Público", icon: BookOpen },
-      { href: "/settings", label: "Perfil y Seguridad", icon: Settings },
     ],
   },
 ];
@@ -157,6 +167,17 @@ export function PlatformShell({ user, streak, children }: PlatformShellProps) {
     router.refresh();
   };
 
+  const handleCopyPortfolioUrl = async () => {
+    if (!user.username) return;
+    const url = `${window.location.origin}/p/${user.username}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Enlace público del portafolio copiado.");
+    } catch {
+      toast.error(`No se pudo copiar. URL: ${url}`);
+    }
+  };
+
   const navigateFromCmd = (href: string) => {
     setCmdOpen(false);
     router.push(href);
@@ -205,7 +226,7 @@ export function PlatformShell({ user, streak, children }: PlatformShellProps) {
         ))}
       </nav>
 
-      <div className="space-y-2 border-t border-sidebar-border p-3">
+      <div className="border-t border-sidebar-border p-3">
         <Link
           href="/bootcamp"
           onClick={onNavigate}
@@ -217,49 +238,6 @@ export function PlatformShell({ user, streak, children }: PlatformShellProps) {
           </span>
           <span className="font-mono font-bold tabular-nums">{user.weeklyHours} h/sem</span>
         </Link>
-
-        {user.username ? (
-          <div className="flex items-center gap-1.5">
-            <Link
-              href={`/p/${user.username}`}
-              target="_blank"
-              onClick={onNavigate}
-              className="flex flex-1 items-center justify-between rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs font-medium text-foreground transition-colors hover:border-primary/50"
-            >
-              <span className="truncate">Portafolio público</span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-primary" />
-            </Link>
-            <CopyPortfolioButton
-              username={user.username}
-              showIconOnly
-              size="icon"
-              variant="outline"
-              className="h-[34px] w-[34px] shrink-0"
-              testId="sidebar-copy-portfolio"
-            />
-          </div>
-        ) : null}
-
-        <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
-          <Avatar className="h-8 w-8 border border-border">
-            <AvatarImage src={user.image ?? undefined} alt={user.name} className="object-cover" />
-            <AvatarFallback className="bg-primary/15 text-xs font-bold text-primary">{initials}</AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-foreground">{user.alias}</p>
-            <p className="truncate text-[10px] text-muted-foreground">{user.targetRole}</p>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={handleLogout}
-            title="Cerrar sesión"
-            className="h-7 w-7 text-muted-foreground hover:text-destructive"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-          </Button>
-        </div>
       </div>
     </div>
   );
@@ -344,25 +322,111 @@ export function PlatformShell({ user, streak, children }: PlatformShellProps) {
               </kbd>
             </button>
 
-            <Link
-              href="/bootcamp"
-              className="hidden h-8 items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 text-[11px] font-semibold text-sky-400 transition-colors hover:bg-sky-500/20 xl:inline-flex"
-              title="Ajustar dedicación semanal"
-            >
-              <CalendarRange className="h-3 w-3" />
-              <span className="font-mono tabular-nums">{user.weeklyHours} h/sem</span>
-            </Link>
-
             <StreakBadge streak={streak} />
 
             <ThemeToggle />
 
-            <Button variant="outline" size="sm" asChild className="hidden h-8 sm:inline-flex">
-              <Link href="/bootcamp/cv">
-                <FileText className="mr-1.5 h-3.5 w-3.5" />
-                CV ATS
-              </Link>
-            </Button>
+            {/* Top-right Profile & Account Menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  data-testid="user-profile-menu-trigger"
+                  aria-label="Menú de perfil y cuenta"
+                  className="inline-flex h-9 items-center gap-2 rounded-full border border-border/80 bg-card/80 pl-1 pr-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Avatar className="h-7 w-7 border border-border/70">
+                    <AvatarImage src={user.image ?? undefined} alt={user.name} className="object-cover" />
+                    <AvatarFallback className="bg-primary/15 text-[11px] font-bold text-primary">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="hidden max-w-[110px] truncate sm:inline">{user.alias}</span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={8} className="w-64 p-1.5">
+                <DropdownMenuLabel className="px-2.5 py-2 font-normal">
+                  <div className="flex items-center gap-2.5">
+                    <Avatar className="h-9 w-9 border border-border">
+                      <AvatarImage src={user.image ?? undefined} alt={user.name} className="object-cover" />
+                      <AvatarFallback className="bg-primary/15 text-xs font-bold text-primary">
+                        {initials}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">{user.name || user.alias}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>
+                    </div>
+                  </div>
+                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-400">
+                    <span className="truncate">{user.targetRole}</span>
+                    <span>·</span>
+                    <span className="font-mono tabular-nums">{user.weeklyHours} h/sem</span>
+                  </div>
+                </DropdownMenuLabel>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuGroup>
+                  <DropdownMenuItem asChild className="cursor-pointer py-2">
+                    <Link href="/settings">
+                      <Settings className="h-4 w-4 text-muted-foreground" />
+                      <span>Perfil y Seguridad</span>
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="cursor-pointer py-2">
+                    <Link href="/bootcamp/cv">
+                      <FileText className="h-4 w-4 text-muted-foreground" />
+                      <span>CV ATS (1 Página)</span>
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="cursor-pointer py-2">
+                    <Link href="/bootcamp">
+                      <CalendarRange className="h-4 w-4 text-muted-foreground" />
+                      <span>Plan Semanal ({user.weeklyHours} h/sem)</span>
+                    </Link>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+
+                {user.username ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem asChild className="cursor-pointer py-2">
+                        <Link href={`/p/${user.username}`} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink className="h-4 w-4 text-primary" />
+                          <span>Ver portafolio público</span>
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          void handleCopyPortfolioUrl();
+                        }}
+                        className="cursor-pointer py-2"
+                      >
+                        <Copy className="h-4 w-4 text-muted-foreground" />
+                        <span>Copiar enlace del portafolio</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  </>
+                ) : null}
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem
+                  variant="destructive"
+                  data-testid="profile-menu-logout"
+                  onSelect={() => {
+                    void handleLogout();
+                  }}
+                  className="cursor-pointer py-2"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Cerrar sesión</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
@@ -403,24 +467,30 @@ export function PlatformShell({ user, streak, children }: PlatformShellProps) {
                 </CommandGroup>
               </React.Fragment>
             ))}
-            {user.username ? (
-              <>
-                <CommandSeparator />
-                <CommandGroup heading="Portafolio público">
-                  <CommandItem
-                    value="Abrir mi portafolio publico compartir"
-                    onSelect={() => {
-                      setCmdOpen(false);
-                      window.open(`/p/${user.username}`, "_blank", "noopener,noreferrer");
-                    }}
-                    className="cursor-pointer gap-2.5"
-                  >
-                    <ExternalLink className="h-4 w-4 text-sky-400" />
-                    <span>Abrir portafolio público (/p/{user.username})</span>
-                  </CommandItem>
-                </CommandGroup>
-              </>
-            ) : null}
+            <CommandSeparator />
+            <CommandGroup heading="Cuenta y Perfil">
+              <CommandItem
+                value="Perfil y Seguridad ajustes cuenta foto avatar"
+                onSelect={() => navigateFromCmd("/settings")}
+                className="cursor-pointer gap-2.5"
+              >
+                <Settings className="h-4 w-4 text-primary" />
+                <span>Perfil y Seguridad</span>
+              </CommandItem>
+              {user.username ? (
+                <CommandItem
+                  value="Abrir mi portafolio publico compartir"
+                  onSelect={() => {
+                    setCmdOpen(false);
+                    window.open(`/p/${user.username}`, "_blank", "noopener,noreferrer");
+                  }}
+                  className="cursor-pointer gap-2.5"
+                >
+                  <ExternalLink className="h-4 w-4 text-sky-400" />
+                  <span>Abrir portafolio público (/p/{user.username})</span>
+                </CommandItem>
+              ) : null}
+            </CommandGroup>
           </CommandList>
         </Command>
       </CommandDialog>

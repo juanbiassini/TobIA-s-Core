@@ -3,13 +3,74 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { venture, ventureModule } from "@/db/schema";
-import { getArchetypeBlueprint } from "@/lib/venture-archetypes";
+import { detectVentureArchetype, getArchetypeBlueprint } from "@/lib/venture-archetypes";
 import { requireApiUser } from "@/lib/session";
+
+const archetypeEnum = z.enum([
+  "auto",
+  "creator_media",
+  "saas_software",
+  "ecommerce_d2c",
+  "agency_services",
+  "education_community",
+  "local_physical",
+  "mobile_gaming",
+  "marketplace_platform",
+  "hardware_industrial",
+  "health_wellness",
+  "arts_events",
+  "nonprofit_impact",
+  "custom",
+]);
 
 const patchSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("select_track"),
     selectedTrack: z.enum(["bootstrap_zero", "low_capital", "accelerated"]),
+  }),
+  z.object({
+    action: z.literal("update_details"),
+    name: z.string().min(2).max(120),
+    tagline: z.string().max(240).optional(),
+    ideaSummary: z.string().min(10).max(3000),
+    targetMarket: z.string().min(2).max(300),
+    founderSkills: z.string().max(1000).optional(),
+    capitalAvailable: z.string().max(120).optional(),
+    weeklyHours: z.number().min(2).max(60).optional(),
+    archetype: archetypeEnum.optional(),
+    intakeAnswers: z.record(z.string(), z.string().max(500)).optional(),
+    status: z.enum(["active", "launched", "paused"]).optional(),
+  }),
+  z.object({
+    action: z.literal("update_canvas"),
+    leanCanvas: z.object({
+      problem: z.string().max(1200),
+      solution: z.string().max(1200),
+      uniqueValueProp: z.string().max(1200),
+      customerSegments: z.string().max(1200),
+      channels: z.string().max(1200),
+      revenueStreams: z.string().max(1200),
+      costStructure: z.string().max(1200),
+      keyMetrics: z.string().max(1200),
+      unfairAdvantage: z.string().max(1200),
+    }),
+  }),
+  z.object({
+    action: z.literal("update_module"),
+    moduleId: z.string().min(1),
+    title: z.string().min(2).max(200),
+    objective: z.string().min(2).max(1200),
+    deliverablePrompt: z.string().max(1200).optional(),
+    actionSteps: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          label: z.string().min(1).max(400),
+          done: z.boolean(),
+        }),
+      )
+      .min(1)
+      .max(12),
   }),
   z.object({
     action: z.literal("update_metrics"),
@@ -67,6 +128,72 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       .where(eq(venture.id, v.id))
       .returning();
     return Response.json({ venture: updated });
+  }
+
+  if (parsed.data.action === "update_details") {
+    const nextArchetype =
+      parsed.data.archetype !== undefined
+        ? detectVentureArchetype({
+            explicit: parsed.data.archetype,
+            name: parsed.data.name,
+            ideaSummary: parsed.data.ideaSummary,
+            targetMarket: parsed.data.targetMarket,
+          })
+        : v.archetype;
+    const bp = getArchetypeBlueprint(nextArchetype);
+
+    const [updated] = await db
+      .update(venture)
+      .set({
+        name: parsed.data.name,
+        ...(parsed.data.tagline !== undefined && { tagline: parsed.data.tagline }),
+        ideaSummary: parsed.data.ideaSummary,
+        targetMarket: parsed.data.targetMarket,
+        ...(parsed.data.founderSkills !== undefined && { founderSkills: parsed.data.founderSkills }),
+        ...(parsed.data.capitalAvailable !== undefined && { capitalAvailable: parsed.data.capitalAvailable }),
+        ...(parsed.data.weeklyHours !== undefined && { weeklyHours: parsed.data.weeklyHours }),
+        archetype: nextArchetype,
+        ...(nextArchetype !== v.archetype && { canvasLabels: bp.canvasLabels }),
+        ...(parsed.data.intakeAnswers !== undefined && { intakeAnswers: parsed.data.intakeAnswers }),
+        ...(parsed.data.status !== undefined && { status: parsed.data.status }),
+      })
+      .where(eq(venture.id, v.id))
+      .returning();
+    return Response.json({ venture: updated });
+  }
+
+  if (parsed.data.action === "update_canvas") {
+    const [updated] = await db
+      .update(venture)
+      .set({ leanCanvas: parsed.data.leanCanvas })
+      .where(eq(venture.id, v.id))
+      .returning();
+    return Response.json({ venture: updated });
+  }
+
+  if (parsed.data.action === "update_module") {
+    const [mod] = await db
+      .select()
+      .from(ventureModule)
+      .where(and(eq(ventureModule.id, parsed.data.moduleId), eq(ventureModule.ventureId, v.id)))
+      .limit(1);
+    if (!mod) return Response.json({ error: "Módulo no encontrado" }, { status: 404 });
+
+    const allDone = parsed.data.actionSteps.length > 0 && parsed.data.actionSteps.every((s) => s.done);
+    const anyDone = parsed.data.actionSteps.some((s) => s.done);
+
+    const [updatedMod] = await db
+      .update(ventureModule)
+      .set({
+        title: parsed.data.title,
+        objective: parsed.data.objective,
+        ...(parsed.data.deliverablePrompt !== undefined && { deliverablePrompt: parsed.data.deliverablePrompt }),
+        actionSteps: parsed.data.actionSteps,
+        status: allDone ? "completed" : anyDone ? "in_progress" : "pending",
+      })
+      .where(eq(ventureModule.id, mod.id))
+      .returning();
+    return Response.json({ module: updatedMod });
   }
 
   if (parsed.data.action === "update_metrics") {
@@ -142,4 +269,18 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
   await db.update(venture).set({ status: "launched" }).where(eq(venture.id, v.id));
   return Response.json({ module: createdMod });
+}
+
+export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const session = await requireApiUser();
+  if (!session) return Response.json({ error: "No autorizado" }, { status: 401 });
+
+  const { id } = await ctx.params;
+  const [deleted] = await db
+    .delete(venture)
+    .where(and(eq(venture.id, id), eq(venture.userId, session.user.id)))
+    .returning({ id: venture.id });
+
+  if (!deleted) return Response.json({ error: "Emprendimiento no encontrado" }, { status: 404 });
+  return Response.json({ deleted: true, id: deleted.id });
 }

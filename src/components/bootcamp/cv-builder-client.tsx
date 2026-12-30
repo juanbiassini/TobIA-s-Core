@@ -55,6 +55,7 @@ export function CvBuilderClient({
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(initialAvatarUrl);
   const [skillsInput, setSkillsInput] = React.useState(initialCv.skills.join(", "));
   const [certsInput, setCertsInput] = React.useState(initialCv.certifications.join("\n"));
+  const [languagesInput, setLanguagesInput] = React.useState((initialCv.languages ?? []).join(", "));
   const [suggestions, setSuggestions] = React.useState<string[]>([]);
   const [uploading, setUploading] = React.useState(false);
   const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
@@ -97,6 +98,8 @@ export function CvBuilderClient({
       if (!res.ok || !data.cv) throw new Error(data.error || "Error importando CV");
       setCv({ ...data.cv, showPhotoInPdf: cv.showPhotoInPdf !== false });
       setSkillsInput(data.cv.skills.join(", "));
+      setCertsInput((data.cv.certifications ?? []).join("\n"));
+      setLanguagesInput((data.cv.languages ?? []).join(", "));
       toast.success(`CV leído correctamente (${data.detectedSkills?.length ?? 0} skills detectadas).`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No pudimos leer tu archivo.");
@@ -117,6 +120,8 @@ export function CvBuilderClient({
       const data = (await res.json()) as { cv: CvData; suggestions: string[] };
       setCv({ ...data.cv, showPhotoInPdf: cv.showPhotoInPdf !== false });
       setSkillsInput(data.cv.skills.join(", "));
+      setCertsInput((data.cv.certifications ?? []).join("\n"));
+      setLanguagesInput((data.cv.languages ?? []).join(", "));
       setSuggestions(data.suggestions);
       toast.success("CV optimizado para filtros ATS y lectura ejecutiva.");
     } catch {
@@ -137,6 +142,10 @@ export function CvBuilderClient({
       certifications: certsInput
         .split("\n")
         .map((c) => c.trim())
+        .filter(Boolean),
+      languages: languagesInput
+        .split(",")
+        .map((l) => l.trim())
         .filter(Boolean),
       showPhotoInPdf: cv.showPhotoInPdf !== false,
     };
@@ -168,6 +177,21 @@ export function CvBuilderClient({
           company: "",
           period: "2024 – Presente",
           bullets: [""],
+        },
+      ],
+    }));
+  };
+
+  const addEducation = () => {
+    setCv((prev) => ({
+      ...prev,
+      education: [
+        ...prev.education,
+        {
+          id: `edu-${Date.now()}`,
+          degree: "",
+          institution: "",
+          period: "2024 – 2027",
         },
       ],
     }));
@@ -292,6 +316,15 @@ export function CvBuilderClient({
               <Input value={cv.email} onChange={(e) => setCv({ ...cv, email: e.target.value })} className="mt-1" />
             </div>
             <div>
+              <Label>Teléfono (opcional)</Label>
+              <Input
+                value={cv.phone ?? ""}
+                onChange={(e) => setCv({ ...cv, phone: e.target.value })}
+                placeholder="+598 99 000 000"
+                className="mt-1"
+              />
+            </div>
+            <div className="sm:col-span-2">
               <Label>Ubicación</Label>
               <Input value={cv.location} onChange={(e) => setCv({ ...cv, location: e.target.value })} className="mt-1" />
             </div>
@@ -371,21 +404,87 @@ export function CvBuilderClient({
             ))}
           </div>
 
-          <div>
-            <Label>Certificaciones (una por línea)</Label>
-            <Textarea value={certsInput} onChange={(e) => setCertsInput(e.target.value)} rows={3} className="mt-1" />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label>Formación académica (máx. 2 en 1 página)</Label>
+              <Button type="button" size="sm" variant="outline" onClick={addEducation}>
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Agregar
+              </Button>
+            </div>
+            {cv.education.map((edu, idx) => (
+              <div key={edu.id} className="space-y-2 rounded-xl border border-border bg-background/50 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <Input
+                    value={edu.degree}
+                    placeholder="Título / Carrera"
+                    onChange={(e) => {
+                      const next = [...cv.education];
+                      next[idx] = { ...edu, degree: e.target.value };
+                      setCv({ ...cv, education: next });
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                    onClick={() => setCv({ ...cv, education: cv.education.filter((x) => x.id !== edu.id) })}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Input
+                    value={edu.institution}
+                    placeholder="Institución / Universidad"
+                    onChange={(e) => {
+                      const next = [...cv.education];
+                      next[idx] = { ...edu, institution: e.target.value };
+                      setCv({ ...cv, education: next });
+                    }}
+                  />
+                  <Input
+                    value={edu.period}
+                    placeholder="2023 – 2027"
+                    onChange={(e) => {
+                      const next = [...cv.education];
+                      next[idx] = { ...edu, period: e.target.value };
+                      setCv({ ...cv, education: next });
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label>Certificaciones (una por línea)</Label>
+              <Textarea value={certsInput} onChange={(e) => setCertsInput(e.target.value)} rows={3} className="mt-1" />
+            </div>
+            <div>
+              <Label>Idiomas (separados por coma)</Label>
+              <Textarea
+                value={languagesInput}
+                onChange={(e) => setLanguagesInput(e.target.value)}
+                placeholder="Español (Nativo), Inglés (B2/C1 Técnico)"
+                rows={3}
+                className="mt-1"
+              />
+            </div>
           </div>
         </div>
 
         {/* Live airy ATS single-page preview */}
         <div className="lg:col-span-5">
           <div className="sticky top-20 rounded-2xl border border-border bg-white p-7 text-slate-900 shadow-xl">
-            <div className="flex items-center justify-between gap-4 border-b-2 border-blue-600 pb-3.5">
-              <div className="min-w-0 flex-1">
-                <h3 className="font-display text-xl font-bold leading-tight text-slate-950">{cv.fullName}</h3>
-                <p className="mt-0.5 text-xs font-semibold text-blue-600">{cv.headline}</p>
-                <p className="mt-1.5 text-[10px] text-slate-600">
-                  {cv.location} · {cv.email}
+            <div className="flex items-start justify-between gap-4 border-b-2 border-blue-600 pb-4">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <h3 className="font-display text-xl font-bold leading-snug text-slate-950">{cv.fullName}</h3>
+                <p className="text-xs font-semibold leading-snug text-blue-600">{cv.headline}</p>
+                <p className="pt-0.5 text-[10px] leading-relaxed text-slate-600">
+                  {[cv.location, cv.email, cv.phone].filter(Boolean).join(" · ")}
                 </p>
               </div>
               {showPhoto && avatarUrl ? (
@@ -411,7 +510,7 @@ export function CvBuilderClient({
               <p className="border-b border-slate-200 pb-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-900">
                 Stack Técnico
               </p>
-              <div className="mt-1.5 flex flex-wrap gap-1">
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {previewSkills.map((s) => (
                   <span
                     key={s}
@@ -430,9 +529,9 @@ export function CvBuilderClient({
                 </p>
                 {cv.experience.slice(0, 3).map((e) => (
                   <div key={e.id} className="border-l-2 border-slate-200 pl-2">
-                    <div className="flex justify-between text-[10px] font-bold">
+                    <div className="flex justify-between gap-2 text-[10px] font-bold">
                       <span>{e.role || "Rol"}</span>
-                      <span className="font-normal text-slate-500">{e.period}</span>
+                      <span className="shrink-0 font-normal text-slate-500">{e.period}</span>
                     </div>
                     <p className="text-[9.5px] font-semibold text-blue-600">{e.company}</p>
                     <ul className="mt-0.5 list-disc pl-3.5 text-[9.5px] leading-relaxed text-slate-700">
@@ -442,6 +541,40 @@ export function CvBuilderClient({
                     </ul>
                   </div>
                 ))}
+              </div>
+            ) : null}
+
+            {cv.education.length > 0 || languagesInput.trim() ? (
+              <div className="mt-4 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
+                {cv.education.length > 0 ? (
+                  <div>
+                    <p className="border-b border-slate-200 pb-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-900">
+                      Formación
+                    </p>
+                    {cv.education.slice(0, 2).map((ed) => (
+                      <div key={ed.id} className="mt-1 text-[9.5px]">
+                        <p className="font-semibold text-slate-900">{ed.degree || "Título"}</p>
+                        <p className="text-slate-500">
+                          {[ed.institution, ed.period].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {languagesInput.trim() ? (
+                  <div>
+                    <p className="border-b border-slate-200 pb-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-900">
+                      Idiomas
+                    </p>
+                    <p className="mt-1 text-[9.5px] text-slate-700">
+                      {languagesInput
+                        .split(",")
+                        .map((l) => l.trim())
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 

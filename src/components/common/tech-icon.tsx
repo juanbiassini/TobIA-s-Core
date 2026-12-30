@@ -47,7 +47,23 @@ import {
   siYoutube,
   siZod,
 } from "simple-icons";
-import { Globe, Layers, Shield, Sparkles, Terminal } from "lucide-react";
+import {
+  Briefcase,
+  Cpu,
+  Gamepad2,
+  Globe,
+  GraduationCap,
+  HeartPulse,
+  Layers,
+  MapPin,
+  Music,
+  Shield,
+  ShoppingBag,
+  Sparkles,
+  Sprout,
+  Store,
+  Terminal,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface IconEntry {
@@ -206,6 +222,36 @@ export function TechIcon({ name, size = 16, className, colored = true }: TechIco
     );
   }
 
+  if (key.includes("gamepad") || key.includes("mobile_gaming") || key.includes("gaming")) {
+    return <Gamepad2 size={size} className={cn("inline-block shrink-0 text-violet-400", className)} />;
+  }
+  if (key.includes("marketplace") || key === "store") {
+    return <Store size={size} className={cn("inline-block shrink-0 text-amber-400", className)} />;
+  }
+  if (key.includes("hardware") || key.includes("cpu") || key.includes("iot")) {
+    return <Cpu size={size} className={cn("inline-block shrink-0 text-cyan-400", className)} />;
+  }
+  if (key.includes("health") || key.includes("heart") || key.includes("wellness")) {
+    return <HeartPulse size={size} className={cn("inline-block shrink-0 text-rose-400", className)} />;
+  }
+  if (key.includes("music") || key.includes("arts") || key.includes("event")) {
+    return <Music size={size} className={cn("inline-block shrink-0 text-pink-400", className)} />;
+  }
+  if (key.includes("sprout") || key.includes("impact") || key.includes("nonprofit") || key.includes("agro")) {
+    return <Sprout size={size} className={cn("inline-block shrink-0 text-emerald-400", className)} />;
+  }
+  if (key.includes("briefcase") || key.includes("agency")) {
+    return <Briefcase size={size} className={cn("inline-block shrink-0 text-indigo-400", className)} />;
+  }
+  if (key.includes("shopping") || key.includes("ecommerce")) {
+    return <ShoppingBag size={size} className={cn("inline-block shrink-0 text-orange-400", className)} />;
+  }
+  if (key.includes("graduation") || key.includes("education")) {
+    return <GraduationCap size={size} className={cn("inline-block shrink-0 text-sky-400", className)} />;
+  }
+  if (key.includes("local") || key.includes("mappin")) {
+    return <MapPin size={size} className={cn("inline-block shrink-0 text-teal-400", className)} />;
+  }
   if (key.includes("security") || key.includes("owasp") || key.includes("auth")) {
     return <Shield size={size} className={cn("inline-block shrink-0 text-sky-400", className)} />;
   }

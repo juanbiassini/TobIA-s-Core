@@ -525,6 +525,78 @@ export function auditVentureEvidenceFallback(input: {
       "Solicitá reseñas verificadas en Google Maps tras cada atención completada.",
       "Probá una promoción local acotada de 7 días y medí cuántas personas repiten.",
     ];
+  } else if (arch === "mobile_gaming") {
+    critique =
+      verdict === "on_track"
+        ? `Evidencia sólida de producto interactivo en **${input.moduleTitle}**. Los datos de playtest, retención o wishlists permiten iterar el core loop con precisión.`
+        : verdict === "iterate"
+          ? `Avance parcial en **${input.moduleTitle}**. Sumá métricas de retención D1/D7, duración de sesión, wishlists/descargas o feedback directo de playtesters.`
+          : `En **${input.moduleTitle}** faltan pruebas jugables reales. Antes de producir más contenido, grabá una sesión de playtest de 5 minutos y registrá fricciones.`;
+    nextActions = [
+      "Medí retención temprana (primeros 2 minutos / Día 1 / Día 7) con usuarios que no hayan visto el proyecto antes.",
+      "Registrá valoraciones, comentarios de Discord/Steam o puntos exactos donde abandonan el flujo.",
+      "Aplicá un ajuste puntual de game feel/UX o claridad de tienda antes del siguiente ciclo.",
+    ];
+  } else if (arch === "marketplace_platform") {
+    critique =
+      verdict === "on_track"
+        ? `Evidencia consistente de liquidez en **${input.moduleTitle}**. Se observan señales reales en ambas puntas de la plataforma.`
+        : verdict === "iterate"
+          ? `Avance parcial en **${input.moduleTitle}**. Detallá cantidad de proveedores activos, solicitudes recibidas, tasa de match y fricciones de confianza.`
+          : `En **${input.moduleTitle}** conviene concentrarse en un único micro-mercado y cerrar al menos 3–5 matches asistidos antes de escalar tráfico.`;
+    nextActions = [
+      "Separá métricas de oferta activa vs demanda real para detectar qué lado frena la liquidez.",
+      "Documentá objeciones de pago o intentos de desintermediación observados.",
+      "Simplificá un paso del proceso de reserva/match para elevar la tasa de cierre.",
+    ];
+  } else if (arch === "hardware_industrial") {
+    critique =
+      verdict === "on_track"
+        ? `Evidencia técnica sólida en **${input.moduleTitle}**. Los datos de prototipo, BOM y pruebas en campo reducen el riesgo de manufactura.`
+        : verdict === "iterate"
+          ? `Avance parcial en **${input.moduleTitle}**. Especificá costo BOM unitario, resultados de pruebas físicas/eléctricas y confirmación de usuarios piloto.`
+          : `En **${input.moduleTitle}** no conviene encargar series mayores sin antes validar un prototipo funcional en campo y cartas de intención/preventas.`;
+    nextActions = [
+      "Actualizá la tabla BOM con cotizaciones reales de al menos 2 proveedores incluyendo empaque y merma.",
+      "Documentá incidencias de campo, autonomía/tolerancias y tiempo de ensamblaje por unidad.",
+      "Validá disposición de pago con una preventa acotada o piloto B2B firmado.",
+    ];
+  } else if (arch === "health_wellness") {
+    critique =
+      verdict === "on_track"
+        ? `Evidencia consistente en **${input.moduleTitle}**. La adherencia y evolución documentada respaldan la calidad del acompañamiento.`
+        : verdict === "iterate"
+          ? `Buen avance en **${input.moduleTitle}**. Agregá tasas de asistencia/adherencia, feedback anonimizado y tasa de renovación mensual.`
+          : `En **${input.moduleTitle}** validá un grupo piloto pequeño con seguimiento semanal antes de ampliar agenda o infraestructura.`;
+    nextActions = [
+      "Registrá el porcentaje de alumnos/pacientes que completaron las pautas de la semana.",
+      "Recopilá obstáculos frecuentes de tiempo/adherencia para ajustar el plan.",
+      "Asegurá consentimiento y límites éticos/profesionales claros en tu onboarding.",
+    ];
+  } else if (arch === "arts_events") {
+    critique =
+      verdict === "on_track"
+        ? `Evidencia sólida de producción en **${input.moduleTitle}**. Los números de asistencia/preventa y recepción del público validan la propuesta.`
+        : verdict === "iterate"
+          ? `Avance parcial en **${input.moduleTitle}**. Precisá ventas/entradas, costos reales frente al punto de equilibrio y tamaño de lista propia.`
+          : `En **${input.moduleTitle}** conviene probar un formato íntimo o preventa anticipada para cuidar el presupuesto antes de escalar la producción.`;
+    nextActions = [
+      "Compará entradas/unidades vendidas contra tu punto de equilibrio incluyendo el buffer de imprevistos.",
+      "Capturá fotos, clips y contactos propios (mailing/WhatsApp) para la próxima edición.",
+      "Armá o actualizá tu dosier/media kit con resultados verificables para sponsors o venues.",
+    ];
+  } else if (arch === "nonprofit_impact") {
+    critique =
+      verdict === "on_track"
+        ? `Evidencia de impacto sólida en **${input.moduleTitle}**. Los datos cuantitativos y testimonios respaldan la sostenibilidad y transparencia del proyecto.`
+        : verdict === "iterate"
+          ? `Buen avance en **${input.moduleTitle}**. Incluí indicadores antes/después (línea base), cantidad de beneficiarios y detalle de costos cubiertos.`
+          : `En **${input.moduleTitle}** se requiere un piloto acotado en territorio con medición objetiva antes de solicitar fondos mayores.`;
+    nextActions = [
+      "Documentá la variación entre línea base y resultado del piloto en una métrica simple.",
+      "Publicá un resumen de transparencia de 1 página con recursos usados e impacto logrado.",
+      "Identificá al menos 1 aliado institucional o fuente recurrente para sostener el próximo ciclo.",
+    ];
   } else {
     critique =
       verdict === "on_track"

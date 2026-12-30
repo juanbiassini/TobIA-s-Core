@@ -41,6 +41,12 @@ export type VentureArchetypeId =
   | "agency_services"
   | "education_community"
   | "local_physical"
+  | "mobile_gaming"
+  | "marketplace_platform"
+  | "hardware_industrial"
+  | "health_wellness"
+  | "arts_events"
+  | "nonprofit_impact"
   | "custom";
 
 export interface VentureCustomMetric {

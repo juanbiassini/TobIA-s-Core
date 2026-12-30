@@ -170,6 +170,16 @@ test.describe("TobIA's Core — End-to-End Overhaul Verification Suite", () => {
     await expect(page.getByText(/Mejor racha/i).first()).toBeVisible();
     await page.keyboard.press("Escape");
 
+    // Profile menu must live in top-right header (not in left sidebar)
+    const asideLogoutCount = await page.locator("aside button[title='Cerrar sesión']").count();
+    expect(asideLogoutCount).toBe(0);
+    const profileTrigger = page.getByTestId("user-profile-menu-trigger");
+    await expect(profileTrigger).toBeVisible();
+    await profileTrigger.click();
+    await expect(page.getByRole("menuitem", { name: /Perfil y Seguridad/i })).toBeVisible();
+    await expect(page.getByTestId("profile-menu-logout")).toBeVisible();
+    await page.keyboard.press("Escape");
+
     const portfolioHref = await page.getByRole("link", { name: /Portafolio/i }).first().getAttribute("href");
     expect(portfolioHref).toMatch(/^\/p\/.+/);
     const publicUsername = portfolioHref!.replace(/^\/p\//, "");
@@ -323,6 +333,36 @@ test.describe("TobIA's Core — End-to-End Overhaul Verification Suite", () => {
     await expect(page.getByTestId("venture-track-bootstrap_zero")).toBeVisible();
     await expect(page.getByTestId("venture-track-low_capital")).toBeVisible();
     await expect(page.getByTestId("venture-track-accelerated")).toBeVisible();
+
+    // Edit venture idea + switch category to Apps / Gaming -> regenerate from scratch
+    await page.getByTestId("venture-edit-button").click();
+    await page.getByTestId("venture-edit-archetype-mobile_gaming").click();
+    await page.locator("#vw-name").fill("PixelQuest Indie Game");
+    await page
+      .locator("#vw-idea")
+      .fill("Videojuego indie roguelite hecho en Godot para Steam con sesiones cortas cooperativas.");
+    await page.locator("#vw-market").fill("Jugadores de Steam y comunidades indie");
+    await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes("/api/ai/venture-regenerate") && res.request().method() === "POST" && res.ok(),
+      ),
+      page.getByTestId("venture-edit-regenerate").click(),
+    ]);
+    await expect(page.getByRole("heading", { name: "PixelQuest Indie Game" }).first()).toBeVisible();
+    await expect(page.getByTestId("venture-archetype-badge")).toContainText("Apps / Gaming");
+    const regenText = (await page.textContent("main"))?.toLowerCase() ?? "";
+    expect(regenText).toMatch(/playtest|steam|core loop|retenci/);
+
+    // Delete venture with confirmation dialog
+    await page.getByTestId("venture-delete-button").click();
+    await Promise.all([
+      page.waitForResponse((res) => res.url().includes("/api/ventures/") && res.request().method() === "DELETE" && res.ok()),
+      page.getByTestId("venture-delete-confirm").click(),
+    ]);
+    await page.waitForURL(/\/ventures$/, { timeout: 15_000 });
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("main").getByText(/0 proyectos en tu estudio/i)).toBeVisible();
+    await expect(page.locator("main").getByText("PixelQuest Indie Game")).toHaveCount(0);
 
     // CV Builder: direct HD PNG avatar upload + strictly 1-page PDF export
     await page.goto("/bootcamp/cv", { waitUntil: "networkidle" });

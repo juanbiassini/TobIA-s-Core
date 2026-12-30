@@ -149,8 +149,8 @@ describe("Domain-Adaptive Venture Builder", () => {
     expect(audit.nextActions.join(" ").toLowerCase()).toMatch(/miniatura|ctr|retenci|guion/);
   });
 
-  it("supports all 7 archetypes with 3 scenarios, 9 canvas fields, custom metrics, and 7 non-empty modules", () => {
-    expect(VENTURE_ARCHETYPE_LIST).toHaveLength(7);
+  it("supports all 13 global archetypes with 3 scenarios, 9 canvas fields, custom metrics, and 7 non-empty modules", () => {
+    expect(VENTURE_ARCHETYPE_LIST).toHaveLength(13);
     for (const bp of VENTURE_ARCHETYPE_LIST) {
       const plan = generateVenturePlanFallback({
         name: bp.examples.name,
@@ -172,6 +172,56 @@ describe("Domain-Adaptive Venture Builder", () => {
         expect(mod.steps.length).toBeGreaterThanOrEqual(2);
       }
     }
+  });
+
+  it("auto-detects the 6 newly added global venture categories accurately", () => {
+    expect(
+      detectVentureArchetype({
+        explicit: "auto",
+        name: "PixelQuest",
+        ideaSummary: "Videojuego indie en Godot para Steam y app móvil",
+      }),
+    ).toBe("mobile_gaming");
+
+    expect(
+      detectVentureArchetype({
+        explicit: "auto",
+        name: "TurnoLocal",
+        ideaSummary: "Marketplace de reservas y alquileres que conecta proveedores y compradores",
+      }),
+    ).toBe("marketplace_platform");
+
+    expect(
+      detectVentureArchetype({
+        explicit: "auto",
+        name: "AgroSense Node",
+        ideaSummary: "Sensor IoT hardware con ESP32 y carcasa en impresión 3D",
+      }),
+    ).toBe("hardware_industrial");
+
+    expect(
+      detectVentureArchetype({
+        explicit: "auto",
+        name: "FuerzaConsciente",
+        ideaSummary: "Coaching de nutrición, fitness y entrenamiento personal",
+      }),
+    ).toBe("health_wellness");
+
+    expect(
+      detectVentureArchetype({
+        explicit: "auto",
+        name: "Noche Analógica",
+        ideaSummary: "Festival y ciclo de música electrónica con conciertos y eventos en vivo",
+      }),
+    ).toBe("arts_events");
+
+    expect(
+      detectVentureArchetype({
+        explicit: "auto",
+        name: "CicloVerde",
+        ideaSummary: "ONG de reciclaje, economía circular y compostaje comunitario",
+      }),
+    ).toBe("nonprofit_impact");
   });
 });
 
