@@ -139,8 +139,8 @@ export default async function LessonDetailPage({ params }: { params: Promise<{ s
                 {formatDuration(item.estimatedMinutes)}
               </span>
             </div>
-            <h1 className="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">{item.title}</h1>
-            <p className="mt-2 font-serif text-lg italic leading-relaxed text-muted-foreground">{item.subtitle}</p>
+            <h1 className="mt-3 font-display text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">{item.title}</h1>
+            <p className="mt-2 font-serif text-base italic leading-relaxed text-muted-foreground sm:text-lg">{item.subtitle}</p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {item.technologies.map((tech) => (
                 <TechBadge key={tech} name={tech} />
@@ -148,13 +148,15 @@ export default async function LessonDetailPage({ params }: { params: Promise<{ s
             </div>
           </div>
 
-          <MarkLessonButton lessonId={item.id} initialCompleted={progress?.status === "completed"} />
+          <div className="w-full sm:w-auto [&>button]:w-full sm:[&>button]:w-auto">
+            <MarkLessonButton lessonId={item.id} initialCompleted={progress?.status === "completed"} />
+          </div>
         </div>
       </div>
 
       {/* 2-Column Executive Layout */}
       <div className="grid gap-8 lg:grid-cols-12">
-        <div className="min-w-0 space-y-7 lg:col-span-9">
+        <div className="min-w-0 space-y-6 sm:space-y-7 lg:col-span-9">
           {/* Interactive schematic */}
           <LessonInfographic slug={item.slug} />
 
@@ -170,7 +172,7 @@ export default async function LessonDetailPage({ params }: { params: Promise<{ s
                 fetchPriority="high"
                 className="h-auto w-full object-cover"
               />
-              <figcaption className="flex items-center justify-between border-t border-border/60 bg-muted/20 px-4 py-2 text-xs text-muted-foreground">
+              <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/20 px-4 py-2 text-xs text-muted-foreground">
                 <span>Diagrama conceptual — {item.title}</span>
                 <span className="font-mono text-[10px] uppercase tracking-wider text-sky-400">
                   Arquitectura de referencia
@@ -181,7 +183,32 @@ export default async function LessonDetailPage({ params }: { params: Promise<{ s
 
           <JustInTimePanel topic={item.title} lessonContext={item.contentMarkdown.slice(0, 3500)} />
 
-          <article className="rounded-2xl border border-border bg-card p-6 sm:p-8">
+          {/* Mobile Collapsible Index & Case Study */}
+          {toc.length > 0 ? (
+            <details className="rounded-2xl border border-border bg-card p-4 lg:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
+                <span className="flex items-center gap-2">
+                  <ListTree className="h-4 w-4 text-primary" />
+                  Secciones de la lección ({toc.length})
+                </span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </summary>
+              <ul className="mt-3 space-y-1.5 border-t border-border/70 pt-3 text-xs">
+                {toc.map((h) => (
+                  <li key={h.id}>
+                    <a
+                      href={`#${h.id}`}
+                      className="block rounded-md px-2 py-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                    >
+                      {h.text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+
+          <article className="rounded-2xl border border-border bg-card p-4 sm:p-6 lg:p-8">
             <MarkdownRenderer content={item.contentMarkdown} />
           </article>
 
@@ -190,7 +217,7 @@ export default async function LessonDetailPage({ params }: { params: Promise<{ s
             <section className="space-y-4">
               <h2 className="font-display text-xl font-bold tracking-tight">Ejemplos de código en producción</h2>
               {item.codeExamples.map((ex, idx) => (
-                <div key={idx} className="rounded-2xl border border-border bg-card p-5">
+                <div key={idx} className="rounded-2xl border border-border bg-card p-4 sm:p-5">
                   <h3 className="font-display text-sm font-semibold text-foreground">{ex.title}</h3>
                   {ex.note ? <p className="mt-1 text-xs text-muted-foreground">{ex.note}</p> : null}
                   <MarkdownRenderer content={`\`\`\`${ex.language}\n${ex.code}\n\`\`\``} />
@@ -242,7 +269,7 @@ export default async function LessonDetailPage({ params }: { params: Promise<{ s
             {prevLesson ? (
               <Link
                 href={`/bootcamp/lessons/${prevLesson.slug}`}
-                className="group flex items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50"
+                className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/50"
               >
                 <ChevronLeft className="h-5 w-5 shrink-0 text-muted-foreground group-hover:text-primary" />
                 <div className="min-w-0">
@@ -253,12 +280,12 @@ export default async function LessonDetailPage({ params }: { params: Promise<{ s
                 </div>
               </Link>
             ) : (
-              <div />
+              <div className="hidden sm:block" />
             )}
             {nextLesson ? (
               <Link
                 href={`/bootcamp/lessons/${nextLesson.slug}`}
-                className="group flex items-center justify-end gap-3 rounded-xl border border-border bg-card p-4 text-right transition-colors hover:border-primary/50"
+                className="group flex min-w-0 items-center justify-end gap-3 rounded-xl border border-border bg-card p-4 text-right transition-colors hover:border-primary/50"
               >
                 <div className="min-w-0">
                   <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">

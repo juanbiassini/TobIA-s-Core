@@ -83,7 +83,7 @@ function CodeBlock({ className, children }: { className?: string; children?: Rea
           {copied ? "Copiado" : "Copiar"}
         </button>
       </div>
-      <pre className="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed text-slate-200">
+      <pre className="max-w-full overflow-x-auto p-3.5 font-mono text-xs leading-relaxed text-slate-200 sm:p-4 sm:text-[13px]">
         <code>{raw}</code>
       </pre>
     </div>
@@ -187,7 +187,12 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
             );
           },
           table: ({ children }) => (
-            <div className="my-5 overflow-x-auto rounded-xl border border-border">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Tabla de datos"
+              className="my-5 max-w-full overflow-x-auto rounded-xl border border-border"
+            >
               <table className="w-full border-collapse text-left text-sm">{children}</table>
             </div>
           ),
@@ -203,7 +208,7 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
+              className="font-medium text-primary underline decoration-primary/40 underline-offset-4 [overflow-wrap:anywhere] hover:decoration-primary"
             >
               {children}
             </a>
@@ -215,7 +220,7 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
               return <CodeBlock className={codeClassName}>{children}</CodeBlock>;
             }
             return (
-              <code className="rounded-md border border-border/70 bg-muted/70 px-1.5 py-0.5 font-mono text-[0.875em] text-sky-600 dark:text-sky-300">
+              <code className="rounded-md border border-border/70 bg-muted/70 px-1.5 py-0.5 font-mono text-[0.875em] text-sky-600 [overflow-wrap:anywhere] dark:text-sky-300">
                 {children}
               </code>
             );

@@ -204,7 +204,7 @@ export default async function DashboardPage() {
 
       {/* Current Week Card + Quick Actions */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-border bg-card p-6 lg:col-span-7">
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Badge variant="outline" className="border-primary/35 bg-primary/10 font-mono text-[11px] text-sky-400">
@@ -252,20 +252,20 @@ export default async function DashboardPage() {
 
           <div className="mt-5 flex flex-wrap gap-3">
             {currentWeek?.items[0] ? (
-              <Button asChild>
+              <Button asChild className="w-full sm:w-auto">
                 <Link href={currentWeek.items.find((i) => !i.completed)?.href ?? currentWeek.items[0].href}>
                   Continuar semana actual
                   <ArrowRight className="ml-1.5 h-4 w-4" />
                 </Link>
               </Button>
             ) : null}
-            <Button variant="outline" asChild>
+            <Button variant="outline" asChild className="w-full sm:w-auto">
               <Link href="/bootcamp">Ver todas las semanas</Link>
             </Button>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-6 lg:col-span-5">
+        <div className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6 lg:col-span-5">
           <h2 className="font-display text-base font-semibold">Accesos rápidos</h2>
           <div className="mt-4 grid gap-2.5">
             {[

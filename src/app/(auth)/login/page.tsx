@@ -17,6 +17,10 @@ function LoginFormInner() {
   const params = useSearchParams();
   const verifiedParam = params.get("verified") === "1";
   const initialEmail = params.get("email") ?? "";
+  const rawNext = params.get("next");
+  const safeNext = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/dashboard";
+
+  const { data: activeSession, isPending: sessionPending } = authClient.useSession();
 
   const [email, setEmail] = React.useState(initialEmail);
   const [password, setPassword] = React.useState("");
@@ -34,6 +38,12 @@ function LoginFormInner() {
   });
 
   React.useEffect(() => {
+    if (!sessionPending && activeSession?.user) {
+      router.replace(safeNext);
+    }
+  }, [sessionPending, activeSession, router, safeNext]);
+
+  React.useEffect(() => {
     fetch("/api/settings/auth-status")
       .then((r) => r.json())
       .then((d: { github?: boolean; google?: boolean }) =>
@@ -47,7 +57,7 @@ function LoginFormInner() {
   const handleOAuth = async (provider: "github" | "google") => {
     await authClient.signIn.social({
       provider,
-      callbackURL: "/dashboard",
+      callbackURL: safeNext,
       newUserCallbackURL: "/onboarding",
     });
   };
@@ -76,7 +86,11 @@ function LoginFormInner() {
     setNeedsVerification(false);
     setLoading(true);
     try {
-      const res = await authClient.signIn.email({ email: email.trim().toLowerCase(), password });
+      const res = await authClient.signIn.email({
+        email: email.trim().toLowerCase(),
+        password,
+        rememberMe: true,
+      });
       if (res.error) {
         const msg = (res.error.message ?? "").toLowerCase();
         const code = ((res.error as { code?: string }).code ?? "").toLowerCase();
@@ -99,7 +113,7 @@ function LoginFormInner() {
         setNeedsTwoFactor(true);
         return;
       }
-      router.push("/dashboard");
+      router.push(safeNext);
       router.refresh();
     } catch {
       setErrorMsg("Correo o contraseña incorrectos.");
@@ -113,12 +127,15 @@ function LoginFormInner() {
     setErrorMsg(null);
     setLoading(true);
     try {
-      const res = await authClient.twoFactor.verifyTotp({ code: totpCode.trim() });
+      const res = await authClient.twoFactor.verifyTotp({
+        code: totpCode.trim(),
+        trustDevice: true,
+      });
       if (res.error) {
         setErrorMsg("Código de verificación inválido o expirado.");
         return;
       }
-      router.push("/dashboard");
+      router.push(safeNext);
       router.refresh();
     } catch {
       setErrorMsg("No pudimos validar el código 2FA.");
@@ -153,7 +170,7 @@ function LoginFormInner() {
             />
           </div>
           {errorMsg ? <p className="text-sm text-destructive">{errorMsg}</p> : null}
-          <Button type="submit" className="w-full" disabled={loading}>
+          <Button type="submit" className="h-11 w-full sm:h-9" disabled={loading}>
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Verificar e ingresar
           </Button>
@@ -285,7 +302,7 @@ function LoginFormInner() {
           </div>
         ) : null}
 
-        <Button type="submit" className="w-full" disabled={loading}>
+        <Button type="submit" className="h-11 w-full sm:h-9" disabled={loading}>
           {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
           Ingresar
         </Button>

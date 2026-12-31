@@ -20,7 +20,7 @@ export function AlisFloatingWidget() {
       <div ref={constraintsRef} className="pointer-events-none fixed inset-4 z-50" />
 
       {open ? (
-        <div className="fixed right-4 bottom-20 z-50 w-[min(92vw,400px)] shadow-2xl shadow-black/50 sm:right-6">
+        <div className="fixed right-3 left-3 bottom-[calc(8.25rem+env(safe-area-inset-bottom,0px))] z-50 shadow-2xl shadow-black/50 sm:right-6 sm:left-auto sm:w-[400px] lg:bottom-20">
           <div className="relative">
             <Button
               type="button"
@@ -57,7 +57,7 @@ export function AlisFloatingWidget() {
         whileTap={{ scale: 0.96 }}
         aria-label="Abrir asistente Alis (arrastrable)"
         data-testid="alis-floating-button"
-        className="fixed right-5 bottom-5 z-50 flex cursor-grab items-center gap-2 rounded-2xl border border-sky-400/40 bg-card/95 p-1.5 pr-3 shadow-xl shadow-primary/25 backdrop-blur-md active:cursor-grabbing"
+        className="fixed right-3.5 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-50 flex cursor-grab items-center gap-2 rounded-2xl border border-sky-400/40 bg-card/95 p-1.5 shadow-xl shadow-primary/25 backdrop-blur-md active:cursor-grabbing sm:pr-3 lg:right-5 lg:bottom-5"
       >
         <AlisBookIcon size={40} pulse={!open} />
         <span className="hidden text-left sm:block">

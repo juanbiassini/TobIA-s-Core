@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { data: activeSession, isPending: sessionPending } = authClient.useSession();
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -29,6 +30,12 @@ export default function RegisterPage() {
     github: false,
     google: false,
   });
+
+  React.useEffect(() => {
+    if (!sessionPending && activeSession?.user) {
+      router.replace("/dashboard");
+    }
+  }, [sessionPending, activeSession, router]);
 
   React.useEffect(() => {
     fetch("/api/settings/auth-status")
@@ -268,7 +275,7 @@ export default function RegisterPage() {
           </div>
         ) : null}
 
-        <Button type="submit" className="w-full" disabled={loading}>
+        <Button type="submit" className="h-11 w-full sm:h-9" disabled={loading}>
           {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
           Crear cuenta
         </Button>

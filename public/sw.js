@@ -1,14 +1,12 @@
-const CACHE_NAME = "tobias-core-v2";
-const STATIC_ASSETS = ["/", "/program", "/manifest.webmanifest", "/icon-192x192.png"];
+const CACHE_NAME = "tobias-core-v3";
+const STATIC_ASSETS = ["/program", "/manifest.webmanifest", "/icon-192x192.png", "/icon-512x512.png"];
 
 function isPublicOfflineNavigationPath(pathname) {
   return (
-    pathname === "/" ||
     pathname === "/program" ||
     pathname === "/terms" ||
     pathname === "/privacy" ||
-    pathname.startsWith("/p/") ||
-    pathname.startsWith("/bootcamp/lessons/")
+    pathname.startsWith("/p/")
   );
 }
 

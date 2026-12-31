@@ -37,17 +37,17 @@ export default async function VenturesPage() {
           alt="Venture Builder Studio"
           width={1200}
           height={420}
-          className="h-44 w-full object-cover opacity-55"
+          className="absolute inset-0 h-full w-full object-cover opacity-45"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0B1120] via-[#0B1120]/85 to-transparent" />
-        <div className="absolute inset-0 flex flex-col justify-center p-6 sm:p-8">
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0B1120] via-[#0B1120]/88 to-[#0B1120]/55" />
+        <div className="relative z-10 flex min-h-44 flex-col justify-center p-5 sm:p-8">
           <p className="text-xs font-semibold uppercase tracking-widest text-sky-400">
             Venture Builder Adaptativo · 13 Categorías Globales
           </p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-white">
+          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
             Estudio de Emprendimientos
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-300">
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-300">
             Cubre software SaaS, YouTube/media, e-commerce, apps y videojuegos, marketplaces, hardware/IoT, salud y
             bienestar, arte y eventos, impacto social/agro, agencias, educación, comercio físico o ideas personalizadas.
             Editá, eliminá o regenerá cualquier plan desde cero cuando tu idea evolucione.

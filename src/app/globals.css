@@ -129,10 +129,38 @@
   }
   html {
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
   }
   body {
     @apply bg-background text-foreground font-sans antialiased selection:bg-primary/25 selection:text-foreground;
+    overflow-wrap: break-word;
   }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  img,
+  video {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+}
+
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: contain;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Clean custom scrollbars for code & panels */

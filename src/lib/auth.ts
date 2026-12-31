@@ -124,9 +124,17 @@ export const auth = betterAuth({
   },
 
   session: {
-    expiresIn: 60 * 60 * 24 * 30, // 30 days
-    updateAge: 60 * 60 * 24, // refresh daily
+    expiresIn: 60 * 60 * 24 * 90, // 90 days persistent mobile/PWA session
+    updateAge: 60 * 60 * 12, // refresh cookie Max-Age every 12h
     cookieCache: { enabled: false },
+  },
+
+  advanced: {
+    defaultCookieAttributes: {
+      sameSite: "lax",
+      path: "/",
+      secure: process.env.NODE_ENV === "production",
+    },
   },
 
   rateLimit: {

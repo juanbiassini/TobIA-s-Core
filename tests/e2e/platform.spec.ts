@@ -43,13 +43,14 @@ test.describe("TobIA's Core — End-to-End Overhaul Verification Suite", () => {
 
     const manifestRes = await request.get("/manifest.webmanifest");
     expect(manifestRes.status()).toBe(200);
-    const manifestJson = (await manifestRes.json()) as { name?: string };
+    const manifestJson = (await manifestRes.json()) as { name?: string; start_url?: string };
     expect(manifestJson.name).toContain("TobIA's Core");
+    expect(manifestJson.start_url).toBe("/dashboard");
 
     const swRes = await request.get("/sw.js");
     expect(swRes.status()).toBe(200);
     const swText = await swRes.text();
-    expect(swText).toContain("tobias-core-v2");
+    expect(swText).toContain("tobias-core-v3");
     expect(swText).toContain("_rsc");
 
     await page.goto("/p/demo-architect", { waitUntil: "networkidle" });
@@ -411,5 +412,73 @@ test.describe("TobIA's Core — End-to-End Overhaul Verification Suite", () => {
     expect(anonPdf.status()).toBe(200);
     expect(countPdfPages(await anonPdf.body())).toBe(1);
     await anonContext.close();
+  });
+
+  test("4. Mobile vertical APK-like responsiveness (360x800 Xiaomi viewport) & persistent PWA session auto-redirect", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const mobileContext = await browser.newContext({
+      viewport: { width: 360, height: 800 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await mobileContext.newPage();
+
+    await page.goto("http://localhost:3000/login", { waitUntil: "load" });
+    await expect(page.locator("#login-email")).toBeVisible({ timeout: 15_000 });
+    await page.locator("#login-email").fill(testEmail);
+    await page.locator("#login-password").fill(testPass);
+
+    const [signInRes] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes("/api/auth/sign-in/email") && res.request().method() === "POST"),
+      page.getByRole("button", { name: /^Ingresar$/i }).click(),
+    ]);
+    expect(signInRes.ok()).toBe(true);
+    const headers = await signInRes.headersArray();
+    const setCookieHeaders = headers.filter((h) => h.name.toLowerCase() === "set-cookie").map((h) => h.value);
+    const sessionCookie = setCookieHeaders.find((c) => c.includes("better-auth.session_token"));
+    expect(sessionCookie).toBeTruthy();
+    const maxAgeMatch = /Max-Age=(\d+)/i.exec(sessionCookie ?? "");
+    expect(maxAgeMatch).toBeTruthy();
+    expect(Number(maxAgeMatch![1])).toBeGreaterThanOrEqual(2_592_000);
+
+    await page.waitForURL(/\/dashboard/, { timeout: 15_000 });
+    await expect(page.getByTestId("mobile-bottom-nav")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("mobile-search-trigger")).toBeVisible();
+
+    const routesToAudit = [
+      "/dashboard",
+      "/bootcamp",
+      "/bootcamp/skill-tree",
+      "/bootcamp/lessons/git-github-flujo-profesional",
+      "/bootcamp/projects",
+      "/bootcamp/cv",
+      "/ventures",
+    ];
+
+    for (const route of routesToAudit) {
+      await page.goto(`http://localhost:3000${route}`, { waitUntil: "load" });
+      await expect(page.locator("main").first()).toBeVisible({ timeout: 15_000 });
+      if (route === "/bootcamp/skill-tree") {
+        await expect(page.getByTestId("skill-tree-vertical-list")).toBeVisible({ timeout: 15_000 });
+      }
+      await page.waitForTimeout(300);
+      const metrics = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(metrics.scrollWidth, `Horizontal overflow detected on ${route}`).toBeLessThanOrEqual(metrics.clientWidth);
+    }
+
+    // Re-entering /login while authenticated must redirect directly to /dashboard
+    await page.goto("http://localhost:3000/login", { waitUntil: "load" });
+    await page.waitForURL(/\/dashboard/, { timeout: 15_000 });
+
+    // Re-entering /?pwa=1 (installed Xiaomi shortcut opening /) must redirect directly to /dashboard
+    await page.goto("http://localhost:3000/?pwa=1", { waitUntil: "load" });
+    await page.waitForURL(/\/dashboard/, { timeout: 15_000 });
+
+    await mobileContext.close();
   });
 });

@@ -243,7 +243,7 @@ export function PlatformShell({ user, streak, children }: PlatformShellProps) {
   );
 
   return (
-    <div className="min-h-screen flex bg-background">
+    <div className="min-h-dvh flex bg-background">
       {/* Desktop sidebar */}
       <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar lg:block">
         <div className="sticky top-0 h-screen">{renderNav()}</div>
@@ -270,15 +270,15 @@ export function PlatformShell({ user, streak, children }: PlatformShellProps) {
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/70 bg-background/85 px-4 backdrop-blur-lg lg:px-8">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-border/70 bg-background/85 px-3 pt-[env(safe-area-inset-top,0px)] backdrop-blur-lg sm:gap-3 sm:px-4 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2">
             <Button
               type="button"
               variant="ghost"
               size="icon"
               aria-label="Abrir navegación"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden"
+              className="h-9 w-9 shrink-0 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </Button>
@@ -302,12 +302,25 @@ export function PlatformShell({ user, streak, children }: PlatformShellProps) {
               })}
             </nav>
 
-            <span className="truncate text-xs font-medium text-foreground sm:hidden">
+            <span className="truncate text-xs font-semibold text-foreground sm:hidden">
               {breadcrumbs[breadcrumbs.length - 1]?.label ?? "TobIA's Core"}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Mobile Search trigger */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Buscar sección"
+              data-testid="mobile-search-trigger"
+              onClick={() => setCmdOpen(true)}
+              className="h-9 w-9 shrink-0 md:hidden"
+            >
+              <Search className="h-4 w-4" />
+            </Button>
+
             {/* Command Palette trigger */}
             <button
               type="button"
@@ -430,10 +443,88 @@ export function PlatformShell({ user, streak, children }: PlatformShellProps) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="flex-1 px-3.5 pt-4 pb-24 sm:px-6 sm:pt-6 lg:px-8 lg:py-8">
           <div className="mx-auto max-w-6xl">{children}</div>
         </main>
       </div>
+
+      {/* Native-style Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Navegación principal móvil"
+        data-testid="mobile-bottom-nav"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 backdrop-blur-xl lg:hidden"
+        style={{ paddingBottom: "max(0.35rem, env(safe-area-inset-bottom, 0px))" }}
+      >
+        <div className="grid grid-cols-5">
+          {[
+            {
+              href: "/dashboard",
+              label: "Panel",
+              icon: LayoutDashboard,
+              active: pathname === "/dashboard",
+            },
+            {
+              href: "/bootcamp",
+              label: "Plan",
+              icon: GraduationCap,
+              active:
+                pathname === "/bootcamp" ||
+                pathname.startsWith("/bootcamp/lessons") ||
+                pathname.startsWith("/bootcamp/exams") ||
+                pathname.startsWith("/bootcamp/skill-tree"),
+            },
+            {
+              href: "/bootcamp/projects",
+              label: "Proyectos",
+              icon: FolderGit2,
+              active: pathname === "/bootcamp/projects" || pathname.startsWith("/bootcamp/projects/"),
+            },
+            {
+              href: "/ventures",
+              label: "Ventures",
+              icon: Rocket,
+              active: pathname === "/ventures" || pathname.startsWith("/ventures/"),
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={item.active ? "page" : undefined}
+                className={cn(
+                  "flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold transition-colors",
+                  item.active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className={cn("h-5 w-5", item.active && "scale-105")} />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            aria-label="Más secciones"
+            onClick={() => setMobileOpen(true)}
+            className={cn(
+              "flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold transition-colors",
+              mobileOpen ||
+                pathname.startsWith("/notes") ||
+                pathname.startsWith("/bootcamp/lab") ||
+                pathname.startsWith("/bootcamp/accelerator") ||
+                pathname.startsWith("/bootcamp/docs") ||
+                pathname.startsWith("/bootcamp/interviews") ||
+                pathname.startsWith("/bootcamp/cv") ||
+                pathname.startsWith("/settings")
+                ? "text-primary"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Menu className="h-5 w-5" />
+            <span>Más</span>
+          </button>
+        </div>
+      </nav>
 
       {/* Command Palette Dialog */}
       <CommandDialog
